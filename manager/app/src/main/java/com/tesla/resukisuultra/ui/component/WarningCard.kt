@@ -1,5 +1,9 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/WarningCard.kt
 package com.tesla.resukisuultra.ui.component
 import com.tesla.resukisuultra.ui.theme.ContinuousCornerShape
+========
+package org.bakasu.bakasu.ui.component
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/component/WarningCard.kt
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,21 +28,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/WarningCard.kt
 import com.tesla.resukisuultra.ui.component.settings.LocalSegmentedItemShape
 import com.tesla.resukisuultra.ui.component.settings.SettingsBaseWidget
+========
+import org.bakasu.bakasu.ui.component.settings.LocalSegmentedItemShape
+import org.bakasu.bakasu.ui.component.settings.SettingsBaseWidget
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/component/WarningCard.kt
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WarningCard(
     modifier: Modifier = Modifier,
     renderBackground: Boolean = true,
     shape: Shape = ContinuousCornerShape(16.dp),
     message: String,
-    content: (@Composable () -> Unit) = {},
     color: Color? = null,
     onClick: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    icon: (@Composable () -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    content: (@Composable () -> Unit) = {},
 ) {
     WarningCardInner(
         modifier = modifier,
@@ -49,29 +57,28 @@ fun WarningCard(
                 text = message,
                 style = MaterialTheme.typography.bodyMediumEmphasized,
                 modifier = Modifier
-                    .wrapContentHeight(Alignment.CenterVertically)
+                    .wrapContentHeight(Alignment.CenterVertically),
             )
         },
         color = color,
         end = content,
         onClick = onClick,
         onClose = onClose,
-        icon = icon
+        icon = icon,
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WarningCard(
     modifier: Modifier = Modifier,
     renderBackground: Boolean = true,
     shape: Shape = ContinuousCornerShape(16.dp),
     message: AnnotatedString,
-    content: (@Composable () -> Unit) = {},
     color: Color? = null,
     onClick: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    icon: (@Composable () -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    content: (@Composable () -> Unit) = {},
 ) {
     WarningCardInner(
         modifier = modifier,
@@ -82,32 +89,31 @@ fun WarningCard(
                 text = message,
                 style = MaterialTheme.typography.bodyMediumEmphasized,
                 modifier = Modifier
-                    .wrapContentHeight(Alignment.CenterVertically)
+                    .wrapContentHeight(Alignment.CenterVertically),
             )
         },
         color = color,
         end = content,
         onClick = onClick,
         onClose = onClose,
-        icon = icon
+        icon = icon,
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WarningCardInner(
     modifier: Modifier = Modifier,
     renderBackground: Boolean = true,
     shape: Shape = CardDefaults.elevatedShape,
-    content: (@Composable () -> Unit),
     end: (@Composable () -> Unit),
     color: Color? = null,
     onClick: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
-    icon: (@Composable () -> Unit)? = null
+    icon: (@Composable () -> Unit)? = null,
+    content: (@Composable () -> Unit),
 ) {
     CompositionLocalProvider(
-        LocalSegmentedItemShape provides shape
+        LocalSegmentedItemShape provides shape,
     ) {
         SettingsBaseWidget(
             modifier = modifier,
@@ -128,7 +134,7 @@ private fun WarningCardInner(
                                 onClose()
                             }
                             .size(18.dp)
-                            .align(Alignment.TopEnd)
+                            .align(Alignment.TopEnd),
                     )
                 }
 
@@ -137,7 +143,7 @@ private fun WarningCardInner(
             iconPlaceholder = false,
             onClick = {
                 onClick?.invoke()
-            }
+            },
         )
     }
 }
@@ -150,7 +156,8 @@ private fun WarningCardPreview() {
         WarningCard(message = "Warning message", onClose = {})
         WarningCard(
             message = "Warning message ",
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ) {}
+            color = MaterialTheme.colorScheme.inverseSurface,
+            icon = {},
+        )
     }
 }
