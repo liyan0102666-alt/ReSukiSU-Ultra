@@ -1,5 +1,9 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/webui/WebUIScreen.kt
 package com.tesla.resukisuultra.ui.webui
 import com.tesla.resukisuultra.ui.theme.ContinuousCornerShape
+========
+package org.bakasu.bakasu.ui.webui
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/webui/WebUIScreen.kt
 
 import android.app.Activity
 import android.net.Uri
@@ -12,11 +16,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -45,28 +51,34 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/webui/WebUIScreen.kt
 import com.tesla.resukisuultra.R
 import com.tesla.resukisuultra.ui.component.settings.SettingsTextFieldWidget
+========
+import org.bakasu.bakasu.R
+import org.bakasu.bakasu.ui.component.settings.SettingsTextFieldWidget
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/webui/WebUIScreen.kt
 
 @Composable
 fun WebUIScreen(webUIState: WebUIState) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val drawingInsets = WindowInsets.safeDrawing
-    val systemBarsInsets = WindowInsets.systemBars
+    val deviceInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val imeInsets = WindowInsets.ime
     val innerPadding = if (webUIState.isInsetsEnabled) imeInsets.asPaddingValues() else drawingInsets.asPaddingValues()
 
-    LaunchedEffect(density, layoutDirection, systemBarsInsets, webUIState.isInsetsEnabled) {
+    LaunchedEffect(density, layoutDirection, deviceInsets, webUIState.isInsetsEnabled) {
         if (!webUIState.isInsetsEnabled) {
             return@LaunchedEffect
         }
         snapshotFlow {
-            val top = (systemBarsInsets.getTop(density) / density.density).toInt()
-            val bottom = (systemBarsInsets.getBottom(density) / density.density).toInt()
-            val left = (systemBarsInsets.getLeft(density, layoutDirection) / density.density).toInt()
-            val right = (systemBarsInsets.getRight(density, layoutDirection) / density.density).toInt()
-            Insets(top, bottom, left, right)
+            Insets(
+                top = (deviceInsets.getTop(density) / density.density).toInt(),
+                bottom = (deviceInsets.getBottom(density) / density.density).toInt(),
+                left = (deviceInsets.getLeft(density, layoutDirection) / density.density).toInt(),
+                right = (deviceInsets.getRight(density, layoutDirection) / density.density).toInt(),
+            )
         }.collect { newInsets ->
             if (webUIState.currentInsets != newInsets) {
                 webUIState.currentInsets = newInsets
@@ -82,7 +94,7 @@ fun WebUIScreen(webUIState: WebUIState) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(innerPadding)
+            .padding(innerPadding),
     ) {
         if (webUIState.webView != null) {
             AndroidView(
@@ -90,7 +102,8 @@ fun WebUIScreen(webUIState: WebUIState) {
                 factory = { _ ->
                     webUIState.webView!!.apply {
                         layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
                         )
                         if (!webUIState.isUrlLoaded) {
                             val homePage = "https://mui.kernelsu.org/index.html"
@@ -100,8 +113,15 @@ fun WebUIScreen(webUIState: WebUIState) {
                             } else {
                                 val listener = object : View.OnLayoutChangeListener {
                                     override fun onLayoutChange(
-                                        v: View, left: Int, top: Int, right: Int, bottom: Int,
-                                        oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+                                        v: View,
+                                        left: Int,
+                                        top: Int,
+                                        right: Int,
+                                        bottom: Int,
+                                        oldLeft: Int,
+                                        oldTop: Int,
+                                        oldRight: Int,
+                                        oldBottom: Int,
                                     ) {
                                         if (v.width > 0 && v.height > 0) {
                                             (v as WebView).loadUrl(homePage)
@@ -129,9 +149,8 @@ fun WebUIScreen(webUIState: WebUIState) {
 
 @Composable
 private fun HandleWebUIEvent(webUIState: WebUIState) {
-
     val fileLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
+        contract = ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         val uris: Array<Uri>? = if (result.resultCode == Activity.RESULT_OK) {
             result.data?.let { data ->
@@ -141,7 +160,9 @@ private fun HandleWebUIEvent(webUIState: WebUIState) {
                     data.data?.let { arrayOf(it) }
                 }
             }
-        } else null
+        } else {
+            null
+        }
         webUIState.onFileChooserResult(uris)
     }
 
@@ -168,7 +189,7 @@ private fun HandleWebUIEvent(webUIState: WebUIState) {
                         }) {
                             Text(text = stringResource(R.string.confirm))
                         }
-                    }
+                    },
                 )
             }
         }
@@ -203,7 +224,7 @@ private fun HandleWebUIEvent(webUIState: WebUIState) {
                         }) {
                             Text(text = stringResource(R.string.cancel))
                         }
-                    }
+                    },
                 )
             }
         }
@@ -223,8 +244,13 @@ private fun HandleWebUIEvent(webUIState: WebUIState) {
                     },
                     text = {
                         Surface(
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/webui/WebUIScreen.kt
                             modifier = Modifier.clip(ContinuousCornerShape(16.dp)),
                             color = MaterialTheme.colorScheme.surfaceBright
+========
+                            modifier = Modifier.clip(RoundedCornerShape(16.dp)),
+                            color = MaterialTheme.colorScheme.surfaceBright,
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/webui/WebUIScreen.kt
                         ) {
                             SettingsTextFieldWidget(
                                 state = state,
@@ -250,7 +276,7 @@ private fun HandleWebUIEvent(webUIState: WebUIState) {
                         }) {
                             Text(text = stringResource(R.string.cancel))
                         }
-                    }
+                    },
                 )
             }
         }
