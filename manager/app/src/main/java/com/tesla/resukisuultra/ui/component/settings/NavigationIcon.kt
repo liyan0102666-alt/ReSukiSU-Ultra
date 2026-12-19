@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/settings/NavigationIcon.kt
 package com.tesla.resukisuultra.ui.component.settings
+========
+package org.bakasu.bakasu.ui.component.settings
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/component/settings/NavigationIcon.kt
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,11 +16,16 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/settings/NavigationIcon.kt
 import com.tesla.resukisuultra.R
+========
+import org.bakasu.bakasu.R
+import org.bakasu.bakasu.ui.component.TopBarIconPill
+import org.bakasu.bakasu.ui.component.isGlassTopAppBarActive
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/component/settings/NavigationIcon.kt
 
 /**
  * A standardized back button for the application.
@@ -35,32 +44,26 @@ fun AppBackButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
     icon: ImageVector = Icons.AutoMirrored.TwoTone.ArrowBack, // Default icon is ArrowBack
-    containerColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f),
-    contentDescription: String = stringResource(id = R.string.back)
+    contentDescription: String = stringResource(id = R.string.back),
 ) {
     Row {
-        IconButton(
-            onClick = onClick,
-            modifier = modifier.size(36.dp),
-            // Consistent shapes for the button.
-            shapes = IconButtonDefaults.shapes(
-                // shape = CircleShape
-            ),
-            // Consistent colors for the button.
-            colors = IconButtonDefaults.iconButtonColors(
-                // The color of the icon inside the button.
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                // The background color of the button.
-                // Using a more standard color for a filled icon button variant.
-                containerColor = containerColor,
-            )
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription
-            )
+        if (isGlassTopAppBarActive) {
+            TopBarIconPill(onClick = onClick, modifier = modifier) {
+                Icon(imageVector = icon, contentDescription = contentDescription)
+            }
+        } else {
+            IconButton(
+                onClick = onClick,
+                modifier = modifier.size(36.dp),
+                shapes = IconButtonDefaults.shapes(),
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f),
+                ),
+            ) {
+                Icon(imageVector = icon, contentDescription = contentDescription)
+            }
         }
-
-        Spacer(modifier = Modifier.size(16.dp))
+        Spacer(Modifier.size(16.dp))
     }
 }
