@@ -1,9 +1,14 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/util/module/Shortcut.kt
 package com.tesla.resukisuultra.ui.util.module
+========
+package org.bakasu.bakasu.ui.util
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/util/Shortcut.kt
 
 import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -15,6 +20,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/util/module/Shortcut.kt
 import com.tesla.resukisuultra.R
 import com.tesla.resukisuultra.data.AppSettingsRepository
 import com.tesla.resukisuultra.data.shell.ShortcutRepository
@@ -23,32 +29,69 @@ import com.tesla.resukisuultra.ui.util.isColorOS
 import com.tesla.resukisuultra.ui.util.isHyperOS
 import com.tesla.resukisuultra.ui.util.isMiui
 import com.tesla.resukisuultra.ui.webui.WebUIActivity
+========
+import org.bakasu.bakasu.R
+import org.bakasu.bakasu.data.shell.ShortcutRepository
+import org.bakasu.bakasu.ui.MainActivity
+import org.bakasu.bakasu.ui.screen.main.ShortcutType
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/util/Shortcut.kt
 
 class Shortcut(
-    private val settings: AppSettingsRepository,
     private val shortcutRepository: ShortcutRepository,
 ) {
-
     private companion object {
-        const val TAG = "ModuleShortcut"
+        private const val TAG = "ModuleShortcut"
+        const val SCHEME_KSU = "ksu"
+        const val HOST_ACTION = "action"
+        const val HOST_WEBUI = "webui"
+    }
+
+    fun buildShortcutUri(moduleId: String, type: ShortcutType, intentToken: String): Uri {
+        val host = when (type) {
+            ShortcutType.Action -> HOST_ACTION
+            ShortcutType.WebUI -> HOST_WEBUI
+        }
+        return Uri.Builder()
+            .scheme(SCHEME_KSU)
+            .authority(host)
+            .appendQueryParameter("id", moduleId)
+            .appendQueryParameter("token", intentToken)
+            .build()
+    }
+
+    /**
+     * Resolves the launcher entry that is enabled right now.
+     *
+     * The alternative icon is implemented as an activity-alias, and enabling it disables
+     * [MainActivity]. A pinned shortcut whose intent targets a disabled component cannot be
+     * launched, so every shortcut intent must point at the component that is currently enabled
+     * instead of assuming [MainActivity] is always available.
+     */
+    private fun enabledLauncherComponent(context: Context): ComponentName {
+        val mainActivity = ComponentName(context, MainActivity::class.java.name)
+        val mainActivityAlias = ComponentName(context, "${MainActivity::class.java.name}Alias")
+        val mainState = context.packageManager.getComponentEnabledSetting(mainActivity)
+        val component = if (mainState == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            mainActivityAlias
+        } else {
+            mainActivity
+        }
+        Log.d(TAG, "enabledLauncherComponent: mainState=$mainState, component=$component")
+        return component
     }
 
     fun createModuleActionShortcut(
         context: Context,
         moduleId: String,
         name: String,
-        iconUri: String?
+        iconUri: String?,
+        intentToken: String,
     ) {
-        val usingAltIcon = settings.getBoolean("use_alt_icon", false)
-        val mainActivity = ComponentName(context, MainActivity::class.java.name)
-        val mainActivityAlias = ComponentName(context, "${MainActivity::class.java.name}Alias")
-
         val shortcutId = "module_action_$moduleId"
         val shortcutIntent = Intent().apply {
-            component = if (usingAltIcon) mainActivityAlias else mainActivity
+            component = enabledLauncherComponent(context)
             action = Intent.ACTION_VIEW
-            putExtra("shortcut_type", "module_action")
-            putExtra("module_id", moduleId)
+            data = buildShortcutUri(moduleId, ShortcutType.Action, intentToken)
             addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
         createModuleShortcut(
@@ -58,7 +101,7 @@ class Shortcut(
             iconUri = iconUri,
             shortcutId = shortcutId,
             shortcutIntent = shortcutIntent,
-            logPrefix = "createModuleActionShortcut"
+            logPrefix = "createModuleActionShortcut",
         )
     }
 
@@ -66,16 +109,14 @@ class Shortcut(
         context: Context,
         moduleId: String,
         name: String,
-        iconUri: String?
+        iconUri: String?,
+        intentToken: String,
     ) {
         val shortcutId = "module_webui_$moduleId"
-
-        val shortcutIntent = Intent(context, WebUIActivity::class.java).apply {
+        val shortcutIntent = Intent().apply {
+            component = enabledLauncherComponent(context)
             action = Intent.ACTION_VIEW
-            data = "kernelsu://webui/$moduleId".toUri()
-            putExtra("id", moduleId)
-            putExtra("name", name)
-            putExtra("from_webui_shortcut", true)
+            data = buildShortcutUri(moduleId, ShortcutType.WebUI, intentToken)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         }
         createModuleShortcut(
@@ -85,7 +126,7 @@ class Shortcut(
             iconUri = iconUri,
             shortcutId = shortcutId,
             shortcutIntent = shortcutIntent,
-            logPrefix = "createModuleWebUiShortcut"
+            logPrefix = "createModuleWebUiShortcut",
         )
     }
 
@@ -96,7 +137,7 @@ class Shortcut(
         iconUri: String?,
         shortcutId: String,
         shortcutIntent: Intent,
-        logPrefix: String
+        logPrefix: String,
     ) {
         val hasPinned = hasPinnedShortcut(context, shortcutId)
         Log.d(TAG, "$logPrefix: shortcutId=$shortcutId, hasPinned=$hasPinned")
@@ -146,7 +187,7 @@ class Shortcut(
             Toast.makeText(
                 context,
                 context.getString(R.string.module_shortcut_not_supported),
-                Toast.LENGTH_LONG
+                Toast.LENGTH_LONG,
             ).show()
             return
         }
@@ -166,7 +207,7 @@ class Shortcut(
             Toast.makeText(
                 context,
                 context.getString(R.string.module_shortcut_created),
-                Toast.LENGTH_SHORT
+                Toast.LENGTH_SHORT,
             ).show()
         } else {
             Log.w(TAG, "$logPrefix: pinned shortcut not created, showing permission hint for moduleId=$moduleId")
@@ -205,7 +246,9 @@ class Shortcut(
                     shortcutRepository.openRootFile(path)?.use { input ->
                         BitmapFactory.decodeStream(input)
                     }
-                } else null
+                } else {
+                    null
+                }
             } else {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     BitmapFactory.decodeStream(input)
@@ -254,19 +297,17 @@ class Shortcut(
         return IconCompat.createWithBitmap(bitmap)
     }
 
-    private fun hasPinnedShortcut(context: Context, id: String): Boolean {
-        return try {
-            val shortcuts = ShortcutManagerCompat.getShortcuts(
-                context,
-                ShortcutManagerCompat.FLAG_MATCH_PINNED
-            )
-            val exists = shortcuts.any { it.id == id && it.isEnabled }
-            Log.d(TAG, "hasPinnedShortcut: id=$id, exists=$exists")
-            exists
-        } catch (t: Throwable) {
-            Log.w(TAG, "hasPinnedShortcut: exception for id=$id: ${t.message}", t)
-            false
-        }
+    private fun hasPinnedShortcut(context: Context, id: String): Boolean = try {
+        val shortcuts = ShortcutManagerCompat.getShortcuts(
+            context,
+            ShortcutManagerCompat.FLAG_MATCH_PINNED,
+        )
+        val exists = shortcuts.any { it.id == id && it.isEnabled }
+        Log.d(TAG, "hasPinnedShortcut: id=$id, exists=$exists")
+        exists
+    } catch (t: Throwable) {
+        Log.w(TAG, "hasPinnedShortcut: exception for id=$id: ${t.message}", t)
+        false
     }
 
     private fun deleteShortcut(context: Context, id: String) {
@@ -288,7 +329,7 @@ class Shortcut(
         Granted,
         Denied,
         Ask,
-        Unknown
+        Unknown,
     }
 
     private fun checkMiuiShortcutPermission(context: Context): ShortcutPermissionState {
@@ -303,7 +344,7 @@ class Shortcut(
                 "checkOpNoThrow",
                 Integer.TYPE,
                 Integer.TYPE,
-                String::class.java
+                String::class.java,
             )
             val result = method.invoke(appOps, 10017, uid, pkg)?.toString()
             if (result == null) {
@@ -368,12 +409,10 @@ class Shortcut(
         }
     }
 
-    private fun getShortcutPermissionState(context: Context): ShortcutPermissionState {
-        return when {
-            isMiui() || isHyperOS() -> checkMiuiShortcutPermission(context)
-            isColorOS() -> checkOppoShortcutPermission(context)
-            else -> ShortcutPermissionState.Unknown
-        }
+    private fun getShortcutPermissionState(context: Context): ShortcutPermissionState = when {
+        isMiui() || isHyperOS() -> checkMiuiShortcutPermission(context)
+        isColorOS() -> checkOppoShortcutPermission(context)
+        else -> ShortcutPermissionState.Unknown
     }
 
     private fun showShortcutPermissionHint(context: Context) {

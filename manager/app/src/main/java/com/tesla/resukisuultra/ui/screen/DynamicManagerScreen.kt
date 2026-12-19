@@ -1,11 +1,18 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/screen/DynamicManagerScreen.kt
 package com.tesla.resukisuultra.ui.screen
+========
+package org.bakasu.bakasu.ui.screen
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/screen/DynamicManagerScreen.kt
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,7 +36,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,8 +49,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/screen/DynamicManagerScreen.kt
 import com.tesla.resukisuultra.R
 import com.tesla.resukisuultra.domain.model.DynamicManagerConfig
 import com.tesla.resukisuultra.ui.component.ConfirmResult
@@ -68,8 +76,38 @@ import com.tesla.resukisuultra.ui.viewmodel.DynamicManagerOperation
 import com.tesla.resukisuultra.ui.viewmodel.DynamicManagerUiAction
 import com.tesla.resukisuultra.ui.viewmodel.DynamicManagerUiEvent
 import com.tesla.resukisuultra.ui.viewmodel.DynamicManagerViewModel
+========
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/screen/DynamicManagerScreen.kt
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import org.bakasu.bakasu.R
+import org.bakasu.bakasu.domain.model.DynamicManagerConfig
+import org.bakasu.bakasu.ui.component.ConfirmResult
+import org.bakasu.bakasu.ui.component.DialogHandle
+import org.bakasu.bakasu.ui.component.PackageIcon
+import org.bakasu.bakasu.ui.component.SearchAppBar
+import org.bakasu.bakasu.ui.component.SearchBar
+import org.bakasu.bakasu.ui.component.SwipeableSnackbarHost
+import org.bakasu.bakasu.ui.component.rememberCollapsedTopAppBarState
+import org.bakasu.bakasu.ui.component.rememberConfirmDialog
+import org.bakasu.bakasu.ui.component.rememberCustomDialog
+import org.bakasu.bakasu.ui.component.rememberSearchAppBarScrollBehavior
+import org.bakasu.bakasu.ui.component.rememberSearchBarState
+import org.bakasu.bakasu.ui.component.settings.SegmentedColumn
+import org.bakasu.bakasu.ui.component.settings.SettingsBaseWidget
+import org.bakasu.bakasu.ui.component.settings.SettingsTextFieldWidget
+import org.bakasu.bakasu.ui.component.settings.lazySegmentColumn
+import org.bakasu.bakasu.ui.navigation.LocalNavigator
+import org.bakasu.bakasu.ui.theme.blurSource
+import org.bakasu.bakasu.ui.util.ActivityResumeEffect
+import org.bakasu.bakasu.ui.util.LocalSnackbarHost
+import org.bakasu.bakasu.ui.util.adaptiveScaffoldWindowInsets
+import org.bakasu.bakasu.ui.util.showReplacingSnackbar
+import org.bakasu.bakasu.ui.viewmodel.DynamicManagerAppItem
+import org.bakasu.bakasu.ui.viewmodel.DynamicManagerOperation
+import org.bakasu.bakasu.ui.viewmodel.DynamicManagerUiAction
+import org.bakasu.bakasu.ui.viewmodel.DynamicManagerUiEvent
+import org.bakasu.bakasu.ui.viewmodel.DynamicManagerViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -78,8 +116,9 @@ fun DynamicManagerScreen() {
     val navigator = LocalNavigator.current
     val viewModel = koinViewModel<DynamicManagerViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val scrollBehavior =
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = rememberSearchAppBarScrollBehavior(
+        TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberCollapsedTopAppBarState()),
+    )
     val pullToRefreshState = rememberPullToRefreshState()
     val snackbarHost = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
@@ -101,7 +140,7 @@ fun DynamicManagerScreen() {
         val first = confirmDialog.awaitConfirm(
             title = grantConfirmTitle,
             content = grantConfirmMessage,
-            confirm = confirmText
+            confirm = confirmText,
         )
         return first == ConfirmResult.Confirmed
     }
@@ -118,7 +157,7 @@ fun DynamicManagerScreen() {
             val confirmed = confirmDialog.awaitConfirm(
                 title = clearConfirmTitle,
                 content = clearConfirmMessage,
-                confirm = confirmText
+                confirm = confirmText,
             )
             if (confirmed != ConfirmResult.Confirmed) return@launch
             viewModel.dispatch(DynamicManagerUiAction.Clear)
@@ -130,8 +169,11 @@ fun DynamicManagerScreen() {
     }
 
     LaunchedEffect(Unit) {
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/screen/DynamicManagerScreen.kt
         scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
         viewModel.refresh()
+========
+>>>>>>>> resukisu/main:manager/app/src/main/java/org/bakasu/bakasu/ui/screen/DynamicManagerScreen.kt
         viewModel.events.collectLatest { event ->
             when (event) {
                 is DynamicManagerUiEvent.OperationCompleted -> {
@@ -149,113 +191,122 @@ fun DynamicManagerScreen() {
         viewModel.dispatch(DynamicManagerUiAction.Refresh)
     }
 
+    val searchPlaceholder = stringResource(R.string.search_apps)
+    val searchBarState = rememberSearchBarState(
+        searchText = uiState.search,
+        onSearchTextChange = { viewModel.dispatch(DynamicManagerUiAction.Search(it)) },
+        scrollBehavior = scrollBehavior,
+    )
+
     Scaffold(
+        contentWindowInsets = adaptiveScaffoldWindowInsets(),
         topBar = {
-            SearchAppBar(
-                title = stringResource(R.string.dynamic_manager_title),
-                searchText = uiState.search,
-                onSearchTextChange = { viewModel.dispatch(DynamicManagerUiAction.Search(it)) },
-                onBackClick = { navigator.pop() },
-                scrollBehavior = scrollBehavior,
-                searchBarPlaceHolderText = stringResource(R.string.search_apps),
-            )
+            Column {
+                SearchAppBar(
+                    title = stringResource(R.string.dynamic_manager_title),
+                    onBackClick = { navigator.pop() },
+                    state = searchBarState,
+                    searchBarPlaceholder = searchPlaceholder,
+                )
+                SearchBar(state = searchBarState, placeholder = searchPlaceholder)
+            }
         },
         snackbarHost = { SwipeableSnackbarHost(hostState = snackbarHost) },
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) { paddingValues ->
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(scrollBehavior.nestedScrollConnection),
-                contentAlignment = Alignment.Center,
-            ) {
-                LoadingIndicator()
-            }
-        } else {
-            PullToRefreshBox(
-                state = pullToRefreshState,
-                isRefreshing = isUserRefreshing,
-                onRefresh = {
-                    scope.launch {
-                        isUserRefreshing = true
-                        try {
-                            viewModel.refresh()
-                        } finally {
-                            isUserRefreshing = false
-                        }
-                    }
-                },
-                indicator = {
-                    PullToRefreshDefaults.LoadingIndicator(
-                        state = pullToRefreshState,
-                        isRefreshing = isUserRefreshing,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = paddingValues.calculateTopPadding()),
-                    )
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blurSource()
-            ) {
-                LazyColumn(
+        Box(Modifier.fillMaxSize().blurSource()) {
+            if (uiState.isLoading) {
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        top = paddingValues.calculateTopPadding() + 5.dp,
-                        start = 0.dp,
-                        end = 0.dp,
-                        bottom = paddingValues.calculateBottomPadding() + 16.dp
-                    )
+                    contentAlignment = Alignment.Center,
                 ) {
-                    item {
-                        DynamicManagerStatusSection(
-                            config = uiState.config,
-                            enabled = !uiState.isSubmitting,
-                            onManualConfig = {
-                                manualDialog.show()
-                            },
-                            onClearConfig = {
-                                runClearOperation()
-                            }
-                        )
-                    }
-
-                    item {
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
-
-                    if (uiState.apps.isEmpty()) {
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 32.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LoadingIndicator()
+                    LoadingIndicator()
+                }
+            } else {
+                PullToRefreshBox(
+                    state = pullToRefreshState,
+                    isRefreshing = isUserRefreshing,
+                    onRefresh = {
+                        scope.launch {
+                            isUserRefreshing = true
+                            try {
+                                viewModel.refresh()
+                            } finally {
+                                isUserRefreshing = false
                             }
                         }
-                    } else {
-                        lazySegmentColumn(
-                            title = manageManagers,
-                            items = uiState.apps,
-                            key = { _, app -> "${app.uid}-${app.packageName}" },
-                            contentType = { _, _ -> "DynamicManagerAppItem" }
-                        ) { _, app ->
-                            DynamicManagerAppItem(
-                                app = app,
-                                onClick = {
-                                    if (app.isSelected) {
-                                        runClearOperation()
-                                    } else {
-                                        runGrantOperation(DynamicManagerUiAction.SelectApp(app))
-                                    }
+                    },
+                    indicator = {
+                        PullToRefreshDefaults.LoadingIndicator(
+                            state = pullToRefreshState,
+                            isRefreshing = isUserRefreshing,
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .offset { IntOffset(0, paddingValues.calculateTopPadding().roundToPx()) },
+                        )
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        contentPadding = PaddingValues(
+                            top = paddingValues.calculateTopPadding() + 5.dp,
+                            start = 0.dp,
+                            end = 0.dp,
+                            bottom = paddingValues.calculateBottomPadding() + 16.dp,
+                        ),
+                    ) {
+                        item {
+                            DynamicManagerStatusSection(
+                                config = uiState.config,
+                                enabled = !uiState.isSubmitting,
+                                onManualConfig = {
+                                    manualDialog.show()
+                                },
+                                onClearConfig = {
+                                    runClearOperation()
                                 },
                             )
+                        }
+
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
+                        if (uiState.apps.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 112.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    LoadingIndicator()
+                                }
+                            }
+                        } else {
+                            lazySegmentColumn(
+                                title = manageManagers,
+                                items = uiState.apps,
+                                key = { _, app -> "${app.uid}-${app.packageName}" },
+                                contentType = { _, _ -> "DynamicManagerAppItem" },
+                            ) { _, app ->
+                                DynamicManagerAppItem(
+                                    app = app,
+                                    onClick = {
+                                        if (app.isSelected) {
+                                            runClearOperation()
+                                        } else {
+                                            runGrantOperation(DynamicManagerUiAction.SelectApp(app))
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -267,16 +318,14 @@ fun DynamicManagerScreen() {
 @Composable
 private fun rememberDynamicManagerManualDialog(
     onConfirm: (Int, String) -> Unit,
-): DialogHandle {
-    return rememberCustomDialog { dismiss ->
-        DynamicManagerManualDialog(
-            onDismiss = dismiss,
-            onConfirm = { size, hash ->
-                dismiss()
-                onConfirm(size, hash)
-            }
-        )
-    }
+): DialogHandle = rememberCustomDialog { dismiss ->
+    DynamicManagerManualDialog(
+        onDismiss = dismiss,
+        onConfirm = { size, hash ->
+            dismiss()
+            onConfirm(size, hash)
+        },
+    )
 }
 
 @Composable
@@ -300,7 +349,7 @@ private fun DynamicManagerStatusSection(
                 icon = Icons.TwoTone.Security,
                 title = stringResource(R.string.dynamic_manager_current_status),
                 description = currentStatus,
-                onClick = {}
+                onClick = {},
             )
         }
 
@@ -309,7 +358,7 @@ private fun DynamicManagerStatusSection(
                 icon = Icons.TwoTone.Security,
                 title = stringResource(R.string.signature_hash),
                 description = config?.hash.orEmpty(),
-                onClick = {}
+                onClick = {},
             )
         }
 
@@ -350,12 +399,13 @@ private fun DynamicManagerAppItem(
             stringResource(
                 R.string.dynamic_manager_fixed_manager_summary,
                 app.packageName,
-                if ((app.managerSignatureIndex ?: 0) == 254)
+                if ((app.managerSignatureIndex ?: 0) == 254) {
                     "Debug"
-                else if ((app.managerSignatureIndex ?: 0) == 253)
+                } else if ((app.managerSignatureIndex ?: 0) == 253) {
                     "KernelSU Toolkit"
-                else
+                } else {
                     "Kernel"
+                },
             )
         } else {
             app.packageName
@@ -374,7 +424,7 @@ private fun DynamicManagerAppItem(
         Checkbox(
             checked = app.isSelected || !app.isChangeable,
             enabled = app.isChangeable,
-            onCheckedChange = null
+            onCheckedChange = null,
         )
     }
 }
@@ -447,7 +497,7 @@ private fun DynamicManagerManualDialog(
                 enabled = isValid,
                 onClick = {
                     onConfirm(sizeValue ?: return@TextButton, hash)
-                }
+                },
             ) {
                 Text(stringResource(android.R.string.ok))
             }
@@ -456,6 +506,6 @@ private fun DynamicManagerManualDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
-        }
+        },
     )
 }
