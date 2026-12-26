@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/data/shell/KsuCli.kt
 package com.tesla.resukisuultra.data.shell
+========
+package org.bakasu.bakasu.data.shell
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/data/shell/KsuCli.kt
 
 import android.content.Context
 import android.net.Uri
@@ -7,19 +11,34 @@ import android.os.SystemClock
 import android.system.Os
 import android.util.Log
 import androidx.core.net.toUri
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/data/shell/KsuCli.kt
 import com.tesla.resukisuultra.BuildConfig
 import com.tesla.resukisuultra.Natives
 import com.tesla.resukisuultra.domain.model.LkmSelection
+========
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/data/shell/KsuCli.kt
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
 import com.topjohnwu.superuser.ShellUtils
 import com.topjohnwu.superuser.io.SuFile
+import java.io.File
+import java.io.IOException
+import java.util.Properties
+import java.util.concurrent.Executor
+import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.bakasu.bakasu.BuildConfig
+import org.bakasu.bakasu.Natives
+import org.bakasu.bakasu.R
+import org.bakasu.bakasu.data.flash.parseKmiFromBoot
+import org.bakasu.bakasu.data.module.registry.DownloadVerificationException
+import org.bakasu.bakasu.data.module.registry.RegistryDownloadStore
+import org.bakasu.bakasu.data.module.registry.copyForInstall
+import org.bakasu.bakasu.domain.model.LkmSelection
+import org.bakasu.bakasu.parseKmi
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.util.Properties
 
 /**
  * @author weishu
@@ -28,9 +47,13 @@ import java.util.Properties
 class KsuCliRepository(context: Context) {
     private companion object {
         const val TAG = "KsuCli"
+        val MODULE_ID_REGEX = Regex("^[a-zA-Z][a-zA-Z0-9._-]+$")
     }
 
     private val nativeLibraryDir = context.applicationInfo.nativeLibraryDir
+    private val shellLock = Any()
+    private var rootShell: Shell? = null
+    private var globalMountShell: Shell? = null
 
     private fun getNativeLibraryPath(name: String): String {
         val library = File(nativeLibraryDir, System.mapLibraryName(name))
@@ -42,6 +65,7 @@ class KsuCliRepository(context: Context) {
 
     fun getKsuDaemonPath(): String = getNativeLibraryPath("ksud")
 
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/data/shell/KsuCli.kt
     // 常驻 root shell 缓存 (避免每次命令新建 su 会话 — 卡顿根因; 所有 exec/execKsud 受益)
     @Volatile
     private var cachedShell: Shell? = null
@@ -59,22 +83,34 @@ class KsuCliRepository(context: Context) {
     /** shell 失效时重建 (exec 失败时调用) */
     fun invalidateCachedShell() {
         cachedShell = null
+========
+    /** Shared shells belong to this repository; callers must not close them. */
+    fun getRootShell(globalMnt: Boolean = false): Shell = synchronized(shellLock) {
+        val cached = if (globalMnt) globalMountShell else rootShell
+        if (cached != null && cached.isAlive) {
+            cached
+        } else {
+            createRootShell(globalMnt).also {
+                if (globalMnt) globalMountShell = it else rootShell = it
+            }
+        }
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/data/shell/KsuCli.kt
     }
 
     fun generateMainShellBuilder(): Shell.Builder {
         val builder = Shell.Builder.create()
         try {
             builder.setCommands(getKsuDaemonPath(), "debug", "su")
-            builder.build()
+            builder.build().close()
         } catch (e: Throwable) {
             Log.w(TAG, "ksu failed: ", e)
             try {
                 builder.setCommands("su")
-                builder.build()
+                builder.build().close()
             } catch (e: Throwable) {
                 Log.e(TAG, "su failed: ", e)
                 builder.setCommands("sh")
-                builder.build()
+                builder.build().close()
             }
         }
 
@@ -83,10 +119,8 @@ class KsuCliRepository(context: Context) {
 
     inline fun <T> withNewRootShell(
         globalMnt: Boolean = false,
-        block: Shell.() -> T
-    ): T {
-        return createRootShell(globalMnt).use(block)
-    }
+        block: Shell.() -> T,
+    ): T = createRootShell(globalMnt).use(block)
 
     fun createRootShell(globalMnt: Boolean = false): Shell {
         Shell.enableVerboseLogging = BuildConfig.DEBUG
@@ -113,27 +147,21 @@ class KsuCliRepository(context: Context) {
         }
     }
 
-    fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false): Boolean {
-        return if (newShell) {
-            withNewRootShell(globalMnt = globalMnt) {
-                ShellUtils.fastCmdResult(this, "${getKsuDaemonPath()} $args")
-            }
-        } else {
-            ShellUtils.fastCmdResult(getRootShell(globalMnt), "${getKsuDaemonPath()} $args")
+    fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false): Boolean = if (newShell) {
+        withNewRootShell(globalMnt = globalMnt) {
+            ShellUtils.fastCmdResult(this, "${getKsuDaemonPath()} $args")
         }
+    } else {
+        ShellUtils.fastCmdResult(getRootShell(globalMnt), "${getKsuDaemonPath()} $args")
     }
 
-    private fun shellQuote(value: String): String {
-        return "'${value.replace("'", "'\"'\"'")}'"
-    }
+    private fun shellQuote(value: String): String = "'${value.replace("'", "'\"'\"'")}'"
 
     data class DynamicManagerCliConfig(
         val size: Int = 0,
-        val hash: String = ""
+        val hash: String = "",
     ) {
-        fun isValid(): Boolean {
-            return size > 0 && hash.length == 64
-        }
+        fun isValid(): Boolean = size > 0 && hash.length == 64
     }
 
     suspend fun getDynamicManagerConfig(): DynamicManagerCliConfig? = withContext(Dispatchers.IO) {
@@ -148,13 +176,13 @@ class KsuCliRepository(context: Context) {
             val obj = JSONObject(result.out.joinToString("\n"))
             DynamicManagerCliConfig(
                 size = obj.optInt("size", 0),
-                hash = obj.optString("hash", "")
+                hash = obj.optString("hash", ""),
             )
         }.getOrNull()
     }
 
     fun setDynamicManager(size: Int, hash: String): Boolean {
-        val result = execKsud("kernel dynamic-manager set $size $hash", true)
+        val result = execKsud("kernel dynamic-manager set $size ${shellQuote(hash)}", true)
         Log.i(TAG, "set dynamic manager result: $result")
         return result
     }
@@ -171,6 +199,7 @@ class KsuCliRepository(context: Context) {
         return result
     }
 
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/data/shell/KsuCli.kt
     suspend fun isOfficialSignature(packageResourcePath: String): Boolean =
         withContext(Dispatchers.IO) {
             val shell = getRootShell()
@@ -180,6 +209,16 @@ class KsuCliRepository(context: Context) {
             out.firstOrNull()?.trim()
                 .orEmpty() == "size: 0x376, hash: 18d8d2e4ca7bfbbf967336b947a09d4413f7a24abd4b9ca1654494d2741cbe64"
         }
+========
+    suspend fun isOfficialSignature(packageResourcePath: String): Boolean = withContext(Dispatchers.IO) {
+        val shell = getRootShell()
+        val out = shell.newJob()
+            .add("${getKsuDaemonPath()} debug get-sign ${shellQuote(packageResourcePath)}")
+            .to(ArrayList<String>(), null).exec().out
+        out.firstOrNull()?.trim()
+            .orEmpty() == "size: 0x377, hash: d3469712b6214462764a1d8d3e5cbe1d6819a0b629791b9f4101867821f1df64"
+    }
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/data/shell/KsuCli.kt
 
     suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {
         val shell = getRootShell()
@@ -189,10 +228,15 @@ class KsuCliRepository(context: Context) {
         out.firstOrNull()?.trim().orEmpty()
     }
 
-    suspend fun getFeaturePersistValue(feature: String): Long? = withContext(Dispatchers.IO) {
+    suspend fun getFeaturePersistValue(feature: String): Long? = readFeatureValue("--config $feature")
+
+    // Current value in kernel
+    suspend fun getFeatureValue(feature: String): Long? = readFeatureValue(feature)
+
+    private suspend fun readFeatureValue(args: String): Long? = withContext(Dispatchers.IO) {
         val shell = getRootShell()
         val out = shell.newJob()
-            .add("${getKsuDaemonPath()} feature get --config $feature")
+            .add("${getKsuDaemonPath()} feature get $args")
             .to(ArrayList<String>(), null)
             .exec().out
         val valueLine =
@@ -223,9 +267,7 @@ class KsuCliRepository(context: Context) {
         }.getOrElse { return 0 }
     }
 
-    fun getSuperuserCount(): Int {
-        return Natives.getSuperuserCount()
-    }
+    fun getSuperuserCount(): Int = Natives.getSuperuserCount()
 
     fun toggleModule(id: String, enable: Boolean): Boolean {
         val cmd = if (enable) {
@@ -255,9 +297,8 @@ class KsuCliRepository(context: Context) {
     private fun flashWithIO(
         cmd: String,
         onStdout: (String) -> Unit,
-        onStderr: (String) -> Unit
+        onStderr: (String) -> Unit,
     ): Shell.Result {
-
         val stdoutCallback: CallbackList<String?> = object : CallbackList<String?>() {
             override fun onAddElement(s: String?) {
                 onStdout(s ?: "")
@@ -280,30 +321,54 @@ class KsuCliRepository(context: Context) {
         uri: Uri,
         onFinish: (Boolean, Int) -> Unit,
         onStdout: (String) -> Unit,
-        onStderr: (String) -> Unit
+        onStderr: (String) -> Unit,
     ): Boolean {
-        val resolver = context.contentResolver
-        with(resolver.openInputStream(uri)) {
-            val file = File(context.cacheDir, "module.zip")
-            file.outputStream().use { output ->
-                this?.copyTo(output)
+        val root = File(context.filesDir, RegistryDownloadStore.DIR_NAME)
+        val expected = if (uri.scheme == "file") uri.path?.let { RegistryDownloadStore.expectedFor(root, File(it)) } else null
+        val file = File.createTempFile("module-", ".zip", context.cacheDir)
+        try {
+            try {
+                val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open module")
+                input.use { copyForInstall(it, file, expected) }
+            } catch (error: IOException) {
+                if (error is DownloadVerificationException) uri.path?.let { RegistryDownloadStore.delete(root, File(it)) }
+                onStderr(context.getString(if (error is DownloadVerificationException) R.string.repo_install_verify_failed else R.string.repo_error_module_archive))
+                onFinish(false, 1)
+                return false
             }
             val cmd = "module install ${file.absolutePath}"
             val result = flashWithIO("${getKsuDaemonPath()} $cmd", onStdout, onStderr)
             Log.i("KernelSU", "install module $uri result: $result")
 
-            file.delete()
-
-            onFinish(result.isSuccess, result.code)
+            onFinish(result.isSuccess && moduleNeedsReboot(file), result.code)
             return result.isSuccess
+        } finally {
+            file.delete()
         }
+    }
+
+    private fun moduleNeedsReboot(zip: File): Boolean {
+        val id = runCatching {
+            ZipFile(zip).use { archive ->
+                val entry = archive.getEntry("module.prop") ?: return@use null
+                archive.getInputStream(entry).bufferedReader().useLines { lines ->
+                    lines.map { it.trim() }.firstOrNull { it.startsWith("id=") }
+                        ?.substringAfter('=')?.trim()
+                }
+            }
+        }.getOrNull()
+        if (id == null || !MODULE_ID_REGEX.matches(id)) return true
+        val dir = shellQuote("/data/adb/modules/$id")
+        return runCatching {
+            !ShellUtils.fastCmdResult(getRootShell(), "[ -d $dir ] && [ ! -e $dir/update ]")
+        }.getOrDefault(true)
     }
 
     fun flashAnyKernel(
         zipFile: File,
         slot: String?,
         onStdout: (String) -> Unit,
-        onStderr: (String) -> Unit
+        onStderr: (String) -> Unit,
     ): Boolean {
         val command = buildString {
             append("${getKsuDaemonPath()} anykernel3 ${shellQuote(zipFile.absolutePath)}")
@@ -317,7 +382,9 @@ class KsuCliRepository(context: Context) {
     }
 
     fun runModuleAction(
-        moduleId: String, onStdout: (String) -> Unit, onStderr: (String) -> Unit
+        moduleId: String,
+        onStdout: (String) -> Unit,
+        onStderr: (String) -> Unit,
     ): Boolean {
         val stdoutCallback: CallbackList<String?> = object : CallbackList<String?>() {
             override fun onAddElement(s: String?) {
@@ -341,26 +408,47 @@ class KsuCliRepository(context: Context) {
         return result.isSuccess
     }
 
+    /** A dedicated shell keeps the script out of the manager's command stream. */
+    fun runOneshotScript(command: String, onStdout: (String) -> Unit, onStderr: (String) -> Unit): Int = withNewRootShell(globalMnt = true) {
+        check(isRoot) { "Root access is unavailable" }
+        val direct = Executor { it.run() }
+        val stdout = object : CallbackList<String?>(direct, null) {
+            override fun onAddElement(s: String?) = onStdout(s.orEmpty())
+        }
+        val stderr = object : CallbackList<String?>(direct, null) {
+            override fun onAddElement(s: String?) = onStderr(s.orEmpty())
+        }
+        newJob().add(command).to(stdout, stderr).exec().code
+    }
+
+    fun removeScriptDirectory(path: String): Boolean = withNewRootShell {
+        isRoot && ShellUtils.fastCmdResult(this, "rm -rf -- ${shellQuote(path)}")
+    }
+
     fun restoreBoot(
-        onFinish: (Boolean, Int) -> Unit, onStdout: (String) -> Unit, onStderr: (String) -> Unit
+        onFinish: (Boolean, Int) -> Unit,
+        onStdout: (String) -> Unit,
+        onStderr: (String) -> Unit,
     ): Boolean {
         val result = flashWithIO(
             "${getKsuDaemonPath()} boot-restore -f",
             onStdout,
-            onStderr
+            onStderr,
         )
         onFinish(result.isSuccess, result.code)
         return result.isSuccess
     }
 
     fun uninstallPermanently(
-        onFinish: (Boolean, Int) -> Unit, onStdout: (String) -> Unit, onStderr: (String) -> Unit
+        onFinish: (Boolean, Int) -> Unit,
+        onStdout: (String) -> Unit,
+        onStderr: (String) -> Unit,
     ): Boolean {
         val result =
             flashWithIO(
                 "${getKsuDaemonPath()} uninstall --package-name ${BuildConfig.APPLICATION_ID}",
                 onStdout,
-                onStderr
+                onStderr,
             )
         onFinish(result.isSuccess, result.code)
         return result.isSuccess
@@ -372,6 +460,9 @@ class KsuCliRepository(context: Context) {
         lkm: LkmSelection,
         ota: Boolean,
         partition: String?,
+        allowShell: Boolean = false,
+        enableAdb: Boolean = false,
+        forceBackup: Boolean = false,
         onFinish: (Boolean, Int) -> Unit,
         onStdout: (String) -> Unit,
         onStderr: (String) -> Unit,
@@ -421,7 +512,9 @@ class KsuCliRepository(context: Context) {
             }
 
             LkmSelection.KmiNone -> {
-                // do nothing
+                if (bootFile != null && !ota) {
+                    parseKmiFromBoot(bootFile)?.let { cmd += " --kmi $it" }
+                }
             }
         }
 
@@ -434,6 +527,16 @@ class KsuCliRepository(context: Context) {
 
         partition?.let { part ->
             cmd += " --partition $part"
+        }
+
+        if (allowShell) {
+            cmd += " --allow-shell"
+        }
+        if (enableAdb) {
+            cmd += " --enable-adbd"
+        }
+        if (forceBackup) {
+            cmd += " --backup"
         }
 
         val result = flashWithIO("${getKsuDaemonPath()} $cmd", onStdout, onStderr)
@@ -464,7 +567,7 @@ class KsuCliRepository(context: Context) {
         }
         ShellUtils.fastCmd(
             shell,
-            "/system/bin/svc power reboot $reason || /system/bin/reboot $reason"
+            "/system/bin/svc power reboot $reason || /system/bin/reboot $reason",
         )
     }
 
@@ -473,8 +576,9 @@ class KsuCliRepository(context: Context) {
         return shell.isRoot
     }
 
-
     suspend fun getCurrentKmi(): String = withContext(Dispatchers.IO) {
+        parseKmi(Os.uname().release)?.let { return@withContext it }
+        // ksud also checks module metadata when uname lacks an Android release.
         val shell = getRootShell()
         val cmd = "boot-info current-kmi"
         ShellUtils.fastCmd(shell, "${getKsuDaemonPath()} $cmd")
@@ -566,7 +670,7 @@ class KsuCliRepository(context: Context) {
 
     fun getAppProfileTemplate(id: String): String {
         val shell = getRootShell()
-        return shell.newJob().add("${getKsuDaemonPath()} profile get-template '${id}'")
+        return shell.newJob().add("${getKsuDaemonPath()} profile get-template '$id'")
             .to(ArrayList(), null).exec().out.joinToString("\n")
     }
 
@@ -580,17 +684,15 @@ class KsuCliRepository(context: Context) {
 
     fun deleteAppProfileTemplate(id: String): Boolean {
         val shell = getRootShell()
-        return shell.newJob().add("${getKsuDaemonPath()} profile delete-template '${id}'")
+        return shell.newJob().add("${getKsuDaemonPath()} profile delete-template '$id'")
             .to(ArrayList(), null).exec().isSuccess
     }
 
-    fun runCmd(shell: Shell, cmd: String): String {
-        return shell.newJob()
-            .add(cmd)
-            .to(mutableListOf<String>(), null)
-            .exec().out
-            .joinToString("\n")
-    }
+    fun runCmd(shell: Shell, cmd: String): String = shell.newJob()
+        .add(cmd)
+        .to(mutableListOf<String>(), null)
+        .exec().out
+        .joinToString("\n")
 
     /** 执行 root 命令, 返回输出 (无输出返回 null) — 复用常驻 shell, 失败重建重试一次 */
     fun exec(cmd: String): String? {
@@ -613,7 +715,6 @@ class KsuCliRepository(context: Context) {
     }
 
     fun launchApp(packageName: String) {
-
         val shell = getRootShell()
         val result =
             shell.newJob()
@@ -650,9 +751,9 @@ class KsuCliRepository(context: Context) {
             }
 
             val prop = Properties()
-            prop.load(metaModuleProp.newInputStream())
+            metaModuleProp.newInputStream().use { prop.load(it) }
 
-            val name = prop.getProperty("name")
+            val name = prop.getProperty("name") ?: "None"
             Log.i(TAG, "Meta module implement: $name")
             return name
         } catch (_: Throwable) {
@@ -665,21 +766,26 @@ class KsuCliRepository(context: Context) {
         val zygiskModuleIds = listOf(
             "zygisksu",
             "rezygisk",
-            "shirokozygisk"
         )
 
         for (moduleId in zygiskModuleIds) {
-            // 忽略禁用/即将删除
-            if (SuFile.open("/data/adb/modules/$moduleId/disable").isFile || SuFile.open("/data/adb/modules/$moduleId/remove").isFile) continue
+            val modulePath = "/data/adb/modules/$moduleId"
+            val name = try {
+                if (SuFile.open("$modulePath/disable").isFile || SuFile.open("$modulePath/remove").isFile) continue
+                val propFile = SuFile.open("$modulePath/module.prop")
+                if (!propFile.isFile) continue
 
-            // 读取prop
-            val propFile = SuFile.open("/data/adb/modules/$moduleId/module.prop")
-            if (!propFile.isFile) continue
+                val properties = Properties()
+                propFile.newInputStream().use { properties.load(it) }
+                properties.getProperty("name")?.takeIf { it.isNotBlank() } ?: continue
+            } catch (e: IOException) {
+                Log.w(TAG, "Failed to read module.prop for $moduleId", e)
+                continue
+            } catch (e: IllegalArgumentException) {
+                Log.w(TAG, "Invalid module.prop for $moduleId", e)
+                continue
+            }
 
-            val prop = Properties()
-            prop.load(propFile.newInputStream())
-
-            val name = prop.getProperty("name")
             Log.i(TAG, "Zygisk implement: $name")
             return name
         }
@@ -691,7 +797,7 @@ class KsuCliRepository(context: Context) {
     fun addKernelUmountPath(path: String, flags: Int): Boolean {
         val shell = getRootShell()
         val flagsArg = if (flags >= 0) "--flags $flags" else ""
-        val cmd = "${getKsuDaemonPath()} kernel umount add $path $flagsArg"
+        val cmd = "${getKsuDaemonPath()} kernel umount add ${shellQuote(path)} $flagsArg"
         val result = ShellUtils.fastCmdResult(shell, cmd)
         Log.i(TAG, "add umount path $path result: $result")
         return result
@@ -699,7 +805,7 @@ class KsuCliRepository(context: Context) {
 
     fun removeKernelUmountPath(path: String): Boolean {
         val shell = getRootShell()
-        val cmd = "${getKsuDaemonPath()} kernel umount del $path"
+        val cmd = "${getKsuDaemonPath()} kernel umount del ${shellQuote(path)}"
         val result = ShellUtils.fastCmdResult(shell, cmd)
         Log.i(TAG, "remove umount path $path result: $result")
         return result
@@ -719,7 +825,7 @@ class KsuCliRepository(context: Context) {
     fun addUmountConfigUmountPath(path: String, flags: Int): Boolean {
         val shell = getRootShell()
         val flagsArg = if (flags >= 0) "--flags $flags" else ""
-        val cmd = "${getKsuDaemonPath()} umount-config add $path $flagsArg"
+        val cmd = "${getKsuDaemonPath()} umount-config add ${shellQuote(path)} $flagsArg"
         val result = ShellUtils.fastCmdResult(shell, cmd)
         Log.i(TAG, "add umount path $path result: $result")
         return result
@@ -727,7 +833,7 @@ class KsuCliRepository(context: Context) {
 
     fun removeUmountConfigUmountPath(path: String): Boolean {
         val shell = getRootShell()
-        val cmd = "${getKsuDaemonPath()} umount-config del $path"
+        val cmd = "${getKsuDaemonPath()} umount-config del ${shellQuote(path)}"
         val result = ShellUtils.fastCmdResult(shell, cmd)
         Log.i(TAG, "remove umount path $path result: $result")
         return result
@@ -743,5 +849,4 @@ class KsuCliRepository(context: Context) {
             ""
         }
     }
-
 }

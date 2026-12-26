@@ -1,13 +1,21 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/viewmodel/UmountManagerScreenViewModel.kt
 package com.tesla.resukisuultra.ui.viewmodel
+========
+package org.bakasu.bakasu.ui.viewmodel
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/ui/viewmodel/UmountManagerScreenViewModel.kt
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/viewmodel/UmountManagerScreenViewModel.kt
 import com.tesla.resukisuultra.R
 import com.tesla.resukisuultra.domain.model.UmountPath
 import com.tesla.resukisuultra.domain.usecase.AddUmountPathUseCase
 import com.tesla.resukisuultra.domain.usecase.ObserveUmountStateUseCase
 import com.tesla.resukisuultra.domain.usecase.RefreshUmountPathsUseCase
 import com.tesla.resukisuultra.domain.usecase.RemoveUmountPathUseCase
+========
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/ui/viewmodel/UmountManagerScreenViewModel.kt
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,6 +24,12 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.bakasu.bakasu.R
+import org.bakasu.bakasu.domain.model.UmountPath
+import org.bakasu.bakasu.domain.usecase.AddUmountPathUseCase
+import org.bakasu.bakasu.domain.usecase.ObserveUmountStateUseCase
+import org.bakasu.bakasu.domain.usecase.RefreshUmountPathsUseCase
+import org.bakasu.bakasu.domain.usecase.RemoveUmountPathUseCase
 
 data class UmountManagerUiState(
     val umountPaths: List<UmountPath> = emptyList(),
@@ -26,11 +40,18 @@ data class UmountManagerUiState(
 sealed interface UmountManagerUiAction {
     data class Refresh(val force: Boolean = false) : UmountManagerUiAction
     data class Remove(val entry: UmountPath) : UmountManagerUiAction
-    data class Add(val path: String, val flags: Int) : UmountManagerUiAction
+    data class Add(val path: String, val flags: Int) : UmountManagerUiAction {
+        companion object {
+            fun fromInput(path: String, flags: String): Add? {
+                if (path.isBlank()) return null
+                return Add(path, flags.toIntOrNull() ?: 0)
+            }
+        }
+    }
 }
 
 sealed interface UmountManagerUiEvent {
-    data class Message(val stringResource: Int) : UmountManagerUiEvent
+    data class Message(@param:StringRes val message: Int, val success: Boolean = true, val added: Boolean = false) : UmountManagerUiEvent
 }
 
 class UmountManagerScreenViewModel(
@@ -56,6 +77,7 @@ class UmountManagerScreenViewModel(
     fun dispatch(action: UmountManagerUiAction) {
         when (action) {
             is UmountManagerUiAction.Refresh -> viewModelScope.launch { refreshPaths() }
+
             is UmountManagerUiAction.Remove -> submit(
                 command = { removePath(action.entry) },
                 successMessage = R.string.umount_path_removed,
@@ -64,17 +86,20 @@ class UmountManagerScreenViewModel(
             is UmountManagerUiAction.Add -> submit(
                 command = { addPath(action.path, action.flags) },
                 successMessage = R.string.umount_path_added,
+                added = true,
             )
         }
     }
 
     private fun submit(
         command: suspend () -> Result<Unit>,
-        successMessage: Int,
+        @StringRes successMessage: Int,
+        added: Boolean = false,
     ) {
         viewModelScope.launch {
-            val message = if (command().isSuccess) successMessage else R.string.operation_failed
-            mutableEvents.emit(UmountManagerUiEvent.Message(message))
+            val success = command().isSuccess
+            val message = if (success) successMessage else R.string.operation_failed
+            mutableEvents.emit(UmountManagerUiEvent.Message(message, success, added))
         }
     }
 }

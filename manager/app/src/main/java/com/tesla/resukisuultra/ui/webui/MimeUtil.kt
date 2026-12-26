@@ -14,11 +14,15 @@
  * limitations under the License.
  */
 
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/webui/MimeUtil.kt
 package com.tesla.resukisuultra.ui.webui
+========
+package org.bakasu.bakasu.ui.webui
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/ui/webui/MimeUtil.kt
 
 import java.net.URLConnection
 
-internal object MimeUtil {
+object MimeUtil {
     fun getMimeFromFileName(fileName: String?): String? {
         if (fileName == null) {
             return null
