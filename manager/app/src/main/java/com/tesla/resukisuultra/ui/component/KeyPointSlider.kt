@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/KeyPointSlider.kt
 package com.tesla.resukisuultra.ui.component
+========
+package org.bakasu.bakasu.ui.component
+>>>>>>>> resukisu/main:manager/mobile/src/main/java/org/bakasu/bakasu/ui/component/KeyPointSlider.kt
 
 import androidx.annotation.IntRange
 import androidx.compose.foundation.Canvas
@@ -24,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -42,7 +47,7 @@ import kotlin.math.min
 
 @Composable
 fun KeyPointSlider(
-    value: Float,
+    value: () -> Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -63,85 +68,87 @@ fun KeyPointSlider(
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val layoutDirection = LocalLayoutDirection.current
-    val density = LocalDensity.current
+    val thumbWidthPx = with(LocalDensity.current) { 4.dp.toPx() }
     var isDragging by remember { mutableStateOf(false) }
 
     val tickValues = remember(keyPoints, steps, valueRange) {
         computeTickValues(
             keyPoints = keyPoints,
             steps = steps,
-            valueRange = valueRange
+            valueRange = valueRange,
         )
+    }
+    val tickFractions = remember(tickValues, valueRange, showKeyPoints) {
+        if (showKeyPoints) {
+            tickValues.map { it.calcFraction(valueRange.start, valueRange.endInclusive) }
+        } else {
+            emptyList()
+        }
     }
     val shouldAlwaysSnapToTick = keyPoints == null && steps > 0
 
-    fun updateValueFromPosition(x: Float, width: Float): Float {
+    fun valueAt(x: Float, width: Float): Float {
         val rawValue = positionToValue(
             x = x,
             width = width,
             valueRange = valueRange,
             isRtl = layoutDirection == LayoutDirection.Rtl,
-            thumbWidthPx = with(density) { 4.dp.toPx() }
+            thumbWidthPx = thumbWidthPx,
         )
 
-        val snappedValue = rawValue.snapToNearestTick(
+        return rawValue.snapToNearestTick(
             valueRange = valueRange,
             ticks = tickValues,
             magnetThreshold = magnetThreshold,
-            alwaysSnap = shouldAlwaysSnapToTick
+            alwaysSnap = shouldAlwaysSnapToTick,
         )
-        currentOnValueChange(snappedValue)
-        return snappedValue
     }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .pointerInput(enabled, valueRange, tickValues, magnetThreshold, layoutDirection) {
+            .graphicsLayer()
+            .pointerInput(enabled, valueRange, tickValues, magnetThreshold, layoutDirection, thumbWidthPx, shouldAlwaysSnapToTick) {
                 if (!enabled) return@pointerInput
 
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     isDragging = true
-                    var latestValue = updateValueFromPosition(down.position.x, size.width.toFloat())
+                    val width = size.width.toFloat()
+                    var latestValue = valueAt(down.position.x, width)
+                    currentOnValueChange(latestValue)
 
                     horizontalDrag(down.id) { change: PointerInputChange ->
-                        latestValue =
-                            updateValueFromPosition(change.position.x, size.width.toFloat())
+                        val next = valueAt(change.position.x, width)
+                        if (next != latestValue) {
+                            latestValue = next
+                            currentOnValueChange(next)
+                        }
                         if (change.positionChange() != Offset.Zero) {
                             change.consume()
                         }
                     }
 
                     isDragging = false
-                    val snappedValue = latestValue.snapToNearestTick(
-                        valueRange = valueRange,
-                        ticks = tickValues,
-                        magnetThreshold = magnetThreshold,
-                        alwaysSnap = shouldAlwaysSnapToTick
-                    )
-                    if (snappedValue != value) {
-                        currentOnValueChange(snappedValue)
-                    }
                     currentOnValueChangeFinished?.invoke()
                 }
             }
             .semantics {
                 if (!enabled) disabled()
                 progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = value.coerceIn(valueRange.start, valueRange.endInclusive),
+                    current = value().coerceIn(valueRange.start, valueRange.endInclusive),
                     range = valueRange,
-                    steps = steps
+                    steps = steps,
                 )
                 setProgress { target ->
                     val snappedValue = target.snapToNearestTick(
                         valueRange = valueRange,
                         ticks = tickValues,
                         magnetThreshold = magnetThreshold,
-                        alwaysSnap = shouldAlwaysSnapToTick
+                        alwaysSnap = shouldAlwaysSnapToTick,
                     )
-                    if (snappedValue == value) {
+                    if (snappedValue == value()) {
                         false
                     } else {
                         currentOnValueChange(snappedValue)
@@ -149,21 +156,17 @@ fun KeyPointSlider(
                         true
                     }
                 }
-            }
+            },
     ) {
         drawKeyPointSlider(
-            value = value,
+            value = value(),
             valueRange = valueRange,
             enabled = enabled,
             isRtl = layoutDirection == LayoutDirection.Rtl,
             isDragging = isDragging,
             drawStopIndicator = keyPoints == null,
-            tickFractions = if (showKeyPoints) {
-                tickValues.map { it.calcFraction(valueRange.start, valueRange.endInclusive) }
-            } else {
-                emptyList()
-            },
-            colors = colors
+            tickFractions = tickFractions,
+            colors = colors,
         )
     }
 }
@@ -179,7 +182,7 @@ fun keyPointSliderColors(): KeyPointSliderColors = KeyPointSliderColors(
     disabledActiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
     disabledActiveTickColor = MaterialTheme.colorScheme.surface,
     disabledInactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-    disabledInactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    disabledInactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
 )
 
 @Immutable
@@ -235,7 +238,7 @@ private fun DrawScope.drawKeyPointSlider(
             top = trackTop,
             height = trackHeight,
             startCorner = trackInsideCorner,
-            endCorner = trackCorner
+            endCorner = trackCorner,
         )
         drawTrackSegment(
             color = inactiveTrackColor,
@@ -244,7 +247,7 @@ private fun DrawScope.drawKeyPointSlider(
             top = trackTop,
             height = trackHeight,
             startCorner = trackCorner,
-            endCorner = trackInsideCorner
+            endCorner = trackInsideCorner,
         )
     } else {
         drawTrackSegment(
@@ -254,7 +257,7 @@ private fun DrawScope.drawKeyPointSlider(
             top = trackTop,
             height = trackHeight,
             startCorner = trackCorner,
-            endCorner = trackInsideCorner
+            endCorner = trackInsideCorner,
         )
         drawTrackSegment(
             color = inactiveTrackColor,
@@ -263,7 +266,7 @@ private fun DrawScope.drawKeyPointSlider(
             top = trackTop,
             height = trackHeight,
             startCorner = trackInsideCorner,
-            endCorner = trackCorner
+            endCorner = trackCorner,
         )
     }
 
@@ -272,7 +275,7 @@ private fun DrawScope.drawKeyPointSlider(
         drawCircle(
             color = activeTrackColor,
             radius = stopIndicatorSize / 2f,
-            center = Offset(stopIndicatorX, centerY)
+            center = Offset(stopIndicatorX, centerY),
         )
     }
 
@@ -289,7 +292,7 @@ private fun DrawScope.drawKeyPointSlider(
         drawCircle(
             color = colors.tickColorCompat(enabled, active),
             radius = tickSize / 2f,
-            center = Offset(x, centerY)
+            center = Offset(x, centerY),
         )
     }
 
@@ -297,7 +300,7 @@ private fun DrawScope.drawKeyPointSlider(
         color = colors.thumbColorCompat(enabled),
         topLeft = Offset(thumbX - thumbWidth / 2f, centerY - thumbHeight / 2f),
         size = Size(thumbWidth, thumbHeight),
-        cornerRadius = CornerRadius(thumbWidth / 2f, thumbWidth / 2f)
+        cornerRadius = CornerRadius(thumbWidth / 2f, thumbWidth / 2f),
     )
 }
 
@@ -322,13 +325,13 @@ private fun DrawScope.drawTrackSegment(
         RoundRect(
             rect = Rect(
                 offset = Offset(startX, top),
-                size = Size(segmentWidth, height)
+                size = Size(segmentWidth, height),
             ),
             topLeft = CornerRadius(leftCorner, leftCorner),
             bottomLeft = CornerRadius(leftCorner, leftCorner),
             topRight = CornerRadius(rightCorner, rightCorner),
-            bottomRight = CornerRadius(rightCorner, rightCorner)
-        )
+            bottomRight = CornerRadius(rightCorner, rightCorner),
+        ),
     )
     drawPath(trackPath, color)
     trackPath.rewind()
@@ -390,28 +393,20 @@ private fun Float.calcFraction(start: Float, end: Float): Float {
     return ((this - start) / range).coerceIn(0f, 1f)
 }
 
-private fun lerp(start: Float, stop: Float, fraction: Float): Float {
-    return start + (stop - start) * fraction
+private fun lerp(start: Float, stop: Float, fraction: Float): Float = start + (stop - start) * fraction
+
+private fun KeyPointSliderColors.thumbColorCompat(enabled: Boolean): Color = if (enabled) thumbColor else disabledThumbColor
+
+private fun KeyPointSliderColors.trackColorCompat(enabled: Boolean, active: Boolean): Color = when {
+    enabled && active -> activeTrackColor
+    enabled -> inactiveTrackColor
+    active -> disabledActiveTrackColor
+    else -> disabledInactiveTrackColor
 }
 
-private fun KeyPointSliderColors.thumbColorCompat(enabled: Boolean): Color {
-    return if (enabled) thumbColor else disabledThumbColor
-}
-
-private fun KeyPointSliderColors.trackColorCompat(enabled: Boolean, active: Boolean): Color {
-    return when {
-        enabled && active -> activeTrackColor
-        enabled -> inactiveTrackColor
-        active -> disabledActiveTrackColor
-        else -> disabledInactiveTrackColor
-    }
-}
-
-private fun KeyPointSliderColors.tickColorCompat(enabled: Boolean, active: Boolean): Color {
-    return when {
-        enabled && active -> activeTickColor
-        enabled -> inactiveTickColor
-        active -> disabledActiveTickColor
-        else -> disabledInactiveTickColor
-    }
+private fun KeyPointSliderColors.tickColorCompat(enabled: Boolean, active: Boolean): Color = when {
+    enabled && active -> activeTickColor
+    enabled -> inactiveTickColor
+    active -> disabledActiveTickColor
+    else -> disabledInactiveTickColor
 }
