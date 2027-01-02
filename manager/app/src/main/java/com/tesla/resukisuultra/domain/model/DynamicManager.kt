@@ -1,12 +1,23 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/domain/model/DynamicManager.kt
 package com.tesla.resukisuultra.domain.model
+========
+package org.bakasu.bakasu.domain.model
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/domain/model/DynamicManager.kt
 
 data class DynamicManagerConfig(
     val size: Int = 0,
     val hash: String = "",
 ) {
-    val isValid: Boolean
-        get() = size > 0 && hash.length == 64
+    val hasValidHashLength: Boolean
+        get() = hash.length == 64
 
+    val isValid: Boolean
+        get() = size > 0 && hasValidHashLength
+
+    companion object {
+        fun signatureSizeInput(text: String) = text.filter(Char::isDigit)
+        fun signatureHashInput(text: String) = text.trim()
+    }
 }
 
 data class DynamicManagerApp(

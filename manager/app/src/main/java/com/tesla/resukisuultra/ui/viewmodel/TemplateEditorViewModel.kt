@@ -1,3 +1,4 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/viewmodel/TemplateEditorViewModel.kt
 package com.tesla.resukisuultra.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
@@ -8,6 +9,13 @@ import com.tesla.resukisuultra.domain.model.ProfileTemplateFailure
 import com.tesla.resukisuultra.domain.usecase.DeleteProfileTemplateUseCase
 import com.tesla.resukisuultra.domain.usecase.GetProfileTemplateUseCase
 import com.tesla.resukisuultra.domain.usecase.SaveProfileTemplateUseCase
+========
+package org.bakasu.bakasu.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlin.time.Duration.Companion.milliseconds
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/ui/viewmodel/TemplateEditorViewModel.kt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -20,7 +28,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.time.Duration.Companion.milliseconds
+import org.bakasu.bakasu.domain.model.ProfileTemplate
+import org.bakasu.bakasu.domain.model.ProfileTemplateException
+import org.bakasu.bakasu.domain.model.ProfileTemplateFailure
+import org.bakasu.bakasu.domain.usecase.DeleteProfileTemplateUseCase
+import org.bakasu.bakasu.domain.usecase.GetProfileTemplateUseCase
+import org.bakasu.bakasu.domain.usecase.SaveProfileTemplateUseCase
 
 data class TemplateEditorUiState(
     val template: ProfileTemplate = ProfileTemplate(),
@@ -28,12 +41,13 @@ data class TemplateEditorUiState(
     val loadFailure: ProfileTemplateFailure? = null,
     val readOnly: Boolean = true,
     val isCreation: Boolean = false,
+    val dirty: Boolean = false,
+    val saving: Boolean = false,
 )
 
 sealed interface TemplateEditorUiAction {
     data object Load : TemplateEditorUiAction
-    data class Update(val template: ProfileTemplate, val autoSave: Boolean = false) :
-        TemplateEditorUiAction
+    data class Update(val template: ProfileTemplate, val autoSave: Boolean = false) : TemplateEditorUiAction
 
     data object Save : TemplateEditorUiAction
     data object Delete : TemplateEditorUiAction
@@ -54,7 +68,7 @@ class TemplateEditorViewModel(
     private val deleteTemplate: DeleteProfileTemplateUseCase,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(
-        TemplateEditorUiState(readOnly = readOnly, isCreation = isCreation)
+        TemplateEditorUiState(readOnly = readOnly, isCreation = isCreation),
     )
     private val mutableEvents = MutableSharedFlow<TemplateEditorUiEvent>(extraBufferCapacity = 1)
 
@@ -62,6 +76,7 @@ class TemplateEditorViewModel(
     val events: SharedFlow<TemplateEditorUiEvent> = mutableEvents.asSharedFlow()
     private val saveMutex = Mutex()
     private var autoSaveJob: Job? = null
+    private var savedTemplate: ProfileTemplate? = null
 
     init {
         dispatch(TemplateEditorUiAction.Load)
@@ -70,9 +85,10 @@ class TemplateEditorViewModel(
     fun dispatch(action: TemplateEditorUiAction) {
         when (action) {
             TemplateEditorUiAction.Load -> load()
+
             is TemplateEditorUiAction.Update -> {
-                mutableState.update { it.copy(template = action.template) }
-                if (action.autoSave && !readOnly) scheduleAutoSave()
+                mutableState.update { it.copy(template = action.template, dirty = action.template != savedTemplate) }
+                if (action.autoSave && !readOnly && !isCreation) scheduleAutoSave()
             }
 
             TemplateEditorUiAction.Save -> {
@@ -96,7 +112,7 @@ class TemplateEditorViewModel(
                 it.copy(
                     template = ProfileTemplate(id = templateId),
                     loading = false,
-                    loadFailure = null
+                    loadFailure = null,
                 )
             }
             return
@@ -105,8 +121,9 @@ class TemplateEditorViewModel(
             mutableState.update { it.copy(loading = true, loadFailure = null) }
             getTemplate(templateId).fold(
                 onSuccess = { template ->
+                    savedTemplate = template
                     mutableState.update {
-                        it.copy(template = template, loading = false, loadFailure = null)
+                        it.copy(template = template, loading = false, loadFailure = null, dirty = false)
                     }
                 },
                 onFailure = { error ->
@@ -134,18 +151,25 @@ class TemplateEditorViewModel(
 
     private suspend fun persist(create: Boolean, emitSuccess: Boolean) {
         saveMutex.withLock {
-            saveTemplate(mutableState.value.template, create).fold(
-                onSuccess = {
-                    if (emitSuccess) mutableEvents.tryEmit(TemplateEditorUiEvent.Saved)
-                },
-                onFailure = { mutableEvents.tryEmit(TemplateEditorUiEvent.Error(it.toFailure())) },
-            )
+            val template = mutableState.value.template
+            mutableState.update { it.copy(saving = true) }
+            try {
+                saveTemplate(template, create).fold(
+                    onSuccess = {
+                        savedTemplate = template
+                        mutableState.update { it.copy(dirty = it.template != template) }
+                        if (emitSuccess) mutableEvents.tryEmit(TemplateEditorUiEvent.Saved)
+                    },
+                    onFailure = { mutableEvents.tryEmit(TemplateEditorUiEvent.Error(it.toFailure())) },
+                )
+            } finally {
+                mutableState.update { it.copy(saving = false) }
+            }
         }
     }
 
-    private fun Throwable.toFailure(): ProfileTemplateFailure =
-        (this as? ProfileTemplateException)?.reason
-            ?: ProfileTemplateFailure.Command(message.orEmpty())
+    private fun Throwable.toFailure(): ProfileTemplateFailure = (this as? ProfileTemplateException)?.reason
+        ?: ProfileTemplateFailure.Command(message.orEmpty())
 
     private companion object {
         const val AUTO_SAVE_DEBOUNCE_MILLIS = 300L

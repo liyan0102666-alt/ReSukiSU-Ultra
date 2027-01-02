@@ -1,3 +1,4 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/data/profile/ProfileTemplateRepository.kt
 package com.tesla.resukisuultra.data.profile
 
 import com.tesla.resukisuultra.Natives
@@ -11,6 +12,12 @@ import com.tesla.resukisuultra.domain.model.ProfileTemplateException
 import com.tesla.resukisuultra.domain.model.ProfileTemplateFailure
 import com.tesla.resukisuultra.profile.Capabilities
 import com.tesla.resukisuultra.profile.Groups
+========
+package org.bakasu.bakasu.data.profile
+
+import java.text.Collator
+import java.util.Locale
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/data/profile/ProfileTemplateRepository.kt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,10 +25,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.bakasu.bakasu.Natives
+import org.bakasu.bakasu.Natives.Profile.Namespace
+import org.bakasu.bakasu.Natives.Profile.RootProfileFlag
+import org.bakasu.bakasu.data.network.NetworkRequestRepository
+import org.bakasu.bakasu.data.network.NetworkStatusRepository
+import org.bakasu.bakasu.data.shell.KsuCliRepository
+import org.bakasu.bakasu.domain.model.ProfileTemplate
+import org.bakasu.bakasu.domain.model.ProfileTemplateException
+import org.bakasu.bakasu.domain.model.ProfileTemplateFailure
+import org.bakasu.bakasu.domain.model.isValidTemplateId
+import org.bakasu.bakasu.profile.Capabilities
+import org.bakasu.bakasu.profile.Groups
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.Collator
-import java.util.Locale
 
 class ProfileTemplateRepository(
     private val networkStatusRepository: NetworkStatusRepository,
@@ -50,7 +67,7 @@ class ProfileTemplateRepository(
                     val localIds = ksuCliRepository.listAppProfileTemplates()
                     val shouldSynchronize = localIds.isEmpty() || synchronize
                     val synchronized = !shouldSynchronize ||
-                            networkStatusRepository.isAvailable() && fetchRemoteTemplates()
+                        networkStatusRepository.isAvailable() && fetchRemoteTemplates()
                     mutableOffline.value = shouldSynchronize && !synchronized
                     mutableTemplates.value = ksuCliRepository.listAppProfileTemplates()
                         .mapNotNull(::readTemplate)
@@ -58,9 +75,9 @@ class ProfileTemplateRepository(
                             compareBy(ProfileTemplate::local).reversed().then(
                                 compareBy(
                                     Collator.getInstance(Locale.getDefault()),
-                                    ProfileTemplate::id
-                                )
-                            )
+                                    ProfileTemplate::id,
+                                ),
+                            ),
                         )
                 }
             }
@@ -76,26 +93,25 @@ class ProfileTemplateRepository(
             ?: Result.failure(ProfileTemplateException(ProfileTemplateFailure.NotFound))
     }
 
-    suspend fun save(template: ProfileTemplate, create: Boolean = false): Result<Unit> =
-        withContext(Dispatchers.IO) {
-            if (!isValidId(template.id)) {
-                return@withContext Result.failure(ProfileTemplateException(ProfileTemplateFailure.Invalid))
-            }
-            if (create && ksuCliRepository.getAppProfileTemplate(template.id).isNotBlank()) {
-                return@withContext Result.failure(ProfileTemplateException(ProfileTemplateFailure.Conflict))
-            }
-            if (!ksuCliRepository.setAppProfileTemplate(
-                    template.id,
-                    template.copy(local = true).toJson().toString(),
-                )
-            ) {
-                return@withContext Result.failure(
-                    ProfileTemplateException(ProfileTemplateFailure.Command("save failed"))
-                )
-            }
-            refreshLocalCache()
-            Result.success(Unit)
+    suspend fun save(template: ProfileTemplate, create: Boolean = false): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!isValidTemplateId(template.id)) {
+            return@withContext Result.failure(ProfileTemplateException(ProfileTemplateFailure.Invalid))
         }
+        if (create && ksuCliRepository.getAppProfileTemplate(template.id).isNotBlank()) {
+            return@withContext Result.failure(ProfileTemplateException(ProfileTemplateFailure.Conflict))
+        }
+        if (!ksuCliRepository.setAppProfileTemplate(
+                template.id,
+                template.copy(local = true).toJson().toString(),
+            )
+        ) {
+            return@withContext Result.failure(
+                ProfileTemplateException(ProfileTemplateFailure.Command("save failed")),
+            )
+        }
+        refreshLocalCache()
+        Result.success(Unit)
+    }
 
     suspend fun delete(id: String): Result<Unit> = withContext(Dispatchers.IO) {
         if (!ksuCliRepository.deleteAppProfileTemplate(id)) {
@@ -119,7 +135,9 @@ class ProfileTemplateRepository(
                         parsed.id,
                         parsed.copy(local = true).toJson().toString(),
                     )
-                ) saved++
+                ) {
+                    saved++
+                }
             }
             check(saved > 0) { "No valid templates" }
             refreshLocalCache()
@@ -141,7 +159,7 @@ class ProfileTemplateRepository(
         mutableTemplates.value =
             ksuCliRepository.listAppProfileTemplates().mapNotNull(::readTemplate)
                 .sortedWith(
-                    compareBy(ProfileTemplate::local).reversed().thenBy(ProfileTemplate::id)
+                    compareBy(ProfileTemplate::local).reversed().thenBy(ProfileTemplate::id),
                 )
     }
 
@@ -160,7 +178,9 @@ class ProfileTemplateRepository(
                     id,
                     template.copy(local = false).toJson().toString(),
                 )
-            ) fetchedAny = true
+            ) {
+                fetchedAny = true
+            }
         }
         fetchedAny
     }.getOrDefault(false)
@@ -170,23 +190,30 @@ class ProfileTemplateRepository(
     }.getOrNull()
 
     private fun JSONObject.toTemplate(): ProfileTemplate? = runCatching {
-        val namespaceName = optString("namespace").ifBlank { Namespace.INHERITED.name }
+        val namespaceName = optString("namespace")
+        val domain = optString("context")
+        val flagArray = optJSONArray("flags")
         ProfileTemplate(
             id = getString("id"),
             name = localeString("name"),
             description = localeString("description"),
             author = optString("author"),
             local = optBoolean("local"),
-            namespace = Namespace.valueOf(namespaceName.uppercase()).ordinal,
+            namespace = Namespace.valueOf(namespaceName.ifBlank { Namespace.INHERITED.name }.uppercase()).ordinal,
             uid = optInt("uid", Natives.ROOT_UID),
             gid = optInt("gid", Natives.ROOT_GID),
             groups = enumOrdinals<Groups>(optJSONArray("groups")).map(Groups::gid),
             capabilities = enumOrdinals<Capabilities>(optJSONArray("capabilities")).map(Capabilities::cap),
-            context = optString("context").ifBlank { Natives.KERNEL_SU_DOMAIN },
+            context = domain.ifBlank { Natives.KERNEL_SU_DOMAIN },
             rules = optJSONArray("rules").strings(),
-            flags = optJSONArray("flags")?.let {
+            flags = flagArray?.let {
                 enumOrdinals<RootProfileFlag>(it).map(RootProfileFlag::ordinal)
             } ?: listOf(RootProfileFlag.NO_NEW_PRIVS.ordinal),
+            hasUid = !isNull("uid"),
+            hasGid = !isNull("gid"),
+            hasNamespace = namespaceName.isNotBlank(),
+            hasContext = !isNull("context") && domain.isNotBlank(),
+            hasFlags = flagArray != null,
         )
     }.getOrNull()
 
@@ -199,19 +226,23 @@ class ProfileTemplateRepository(
         put("namespace", Namespace.entries[namespace].name)
         put("uid", uid)
         put("gid", gid)
-        if (groups.isNotEmpty()) put(
-            "groups",
-            JSONArray(Groups.entries.filter { it.gid in groups }.map { it.name })
-        )
-        if (capabilities.isNotEmpty()) put(
-            "capabilities",
-            JSONArray(Capabilities.entries.filter { it.cap in capabilities }.map { it.name }),
-        )
+        if (groups.isNotEmpty()) {
+            put(
+                "groups",
+                JSONArray(Groups.entries.filter { it.gid in groups }.map { it.name }),
+            )
+        }
+        if (capabilities.isNotEmpty()) {
+            put(
+                "capabilities",
+                JSONArray(Capabilities.entries.filter { it.cap in capabilities }.map { it.name }),
+            )
+        }
         if (context.isNotEmpty()) put("context", context)
         if (rules.isNotEmpty()) put("rules", JSONArray(rules))
         put(
             "flags",
-            JSONArray(RootProfileFlag.entries.filter { it.ordinal in flags }.map { it.name })
+            JSONArray(RootProfileFlag.entries.filter { it.ordinal in flags }.map { it.name }),
         )
     }
 
@@ -225,13 +256,9 @@ class ProfileTemplateRepository(
             ?: fallback
     }
 
-    private inline fun <reified T : Enum<T>> enumOrdinals(array: JSONArray?): List<T> =
-        array.strings().mapNotNull { runCatching { enumValueOf<T>(it.uppercase()) }.getOrNull() }
+    private inline fun <reified T : Enum<T>> enumOrdinals(array: JSONArray?): List<T> = array.strings().mapNotNull { runCatching { enumValueOf<T>(it.uppercase()) }.getOrNull() }
 
     private fun JSONArray?.strings(): List<String> = this?.let { array ->
         (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotEmpty) }
     }.orEmpty()
-
-    private fun isValidId(id: String) =
-        Regex("""^([A-Za-z][A-Za-z\d_]*\.)*[A-Za-z][A-Za-z\d_]*$""").matches(id)
 }

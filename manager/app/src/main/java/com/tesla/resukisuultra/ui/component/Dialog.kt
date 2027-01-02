@@ -1,26 +1,20 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/Dialog.kt
 package com.tesla.resukisuultra.ui.component
 import com.tesla.resukisuultra.ui.theme.ContinuousCornerShape
+========
+package org.bakasu.bakasu.ui.component
+>>>>>>>> resukisu/main:manager/mobile/src/main/java/org/bakasu/bakasu/ui/component/PhoneDialog.kt
 
-import android.graphics.text.LineBreaker
-import android.os.Build
 import android.os.Parcelable
-import android.text.Layout
-import android.text.method.LinkMovementMethod
 import android.util.Log
-import android.view.ViewGroup
-import android.widget.TextView
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,14 +30,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.noties.markwon.Markwon
-import io.noties.markwon.utils.NoCopySpannableFactory
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -55,7 +46,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.parcelize.Parcelize
-import kotlin.coroutines.resume
+import org.bakasu.bakasu.domain.model.DocumentFormat
+import org.bakasu.bakasu.domain.model.ModuleReadme
 
 private const val TAG = "DialogComponent"
 
@@ -66,6 +58,7 @@ interface ConfirmDialogVisuals : Parcelable {
     val isHtml: Boolean
     val confirm: String?
     val dismiss: String?
+    val document: ModuleReadme?
 }
 
 @Parcelize
@@ -76,22 +69,18 @@ private data class ConfirmDialogVisualsImpl(
     override val isHtml: Boolean,
     override val confirm: String?,
     override val dismiss: String?,
+    override val document: ModuleReadme? = null,
 ) : ConfirmDialogVisuals {
     companion object {
-        val Empty: ConfirmDialogVisuals = ConfirmDialogVisualsImpl("", "",
+        val Empty: ConfirmDialogVisuals = ConfirmDialogVisualsImpl(
+            "",
+            "",
             isMarkdown = false,
             isHtml = false,
             confirm = null,
-            dismiss = null
+            dismiss = null,
         )
     }
-}
-
-interface DialogHandle {
-    val isShown: Boolean
-    val dialogType: String
-    fun show()
-    fun hide()
 }
 
 interface LoadingDialogHandle : DialogHandle {
@@ -113,58 +102,34 @@ interface ConfirmDialogHandle : DialogHandle {
         markdown: Boolean = false,
         html: Boolean = false,
         confirm: String? = null,
-        dismiss: String? = null
+        dismiss: String? = null,
+        document: ModuleReadme? = null,
     )
 
     suspend fun awaitConfirm(
-
         title: String,
         content: String,
         markdown: Boolean = false,
         html: Boolean = false,
         confirm: String? = null,
-        dismiss: String? = null
+        dismiss: String? = null,
+        document: ModuleReadme? = null,
     ): ConfirmResult
-}
-
-private abstract class DialogHandleBase(
-    val visible: MutableState<Boolean>,
-    val coroutineScope: CoroutineScope
-) : DialogHandle {
-    override val isShown: Boolean
-        get() = visible.value
-
-    override fun show() {
-        coroutineScope.launch {
-            visible.value = true
-        }
-    }
-
-    final override fun hide() {
-        coroutineScope.launch {
-            visible.value = false
-        }
-    }
-
-    override fun toString(): String {
-        return dialogType
-    }
 }
 
 private class LoadingDialogHandleImpl(
     visible: MutableState<Boolean>,
-    coroutineScope: CoroutineScope
-) : LoadingDialogHandle, DialogHandleBase(visible, coroutineScope) {
-    override suspend fun <R> withLoading(block: suspend () -> R): R {
-        return coroutineScope.async {
-            try {
-                visible.value = true
-                block()
-            } finally {
-                visible.value = false
-            }
-        }.await()
-    }
+    coroutineScope: CoroutineScope,
+) : DialogHandleBase(visible, coroutineScope),
+    LoadingDialogHandle {
+    override suspend fun <R> withLoading(block: suspend () -> R): R = coroutineScope.async {
+        try {
+            visible.value = true
+            block()
+        } finally {
+            visible.value = false
+        }
+    }.await()
 
     override fun showLoading() {
         show()
@@ -184,13 +149,14 @@ interface ConfirmCallback {
     val isEmpty: Boolean get() = onConfirm == null && onDismiss == null
 
     companion object {
-        operator fun invoke(onConfirmProvider: () -> NullableCallback, onDismissProvider: () -> NullableCallback): ConfirmCallback {
-            return object : ConfirmCallback {
-                override val onConfirm: NullableCallback
-                    get() = onConfirmProvider()
-                override val onDismiss: NullableCallback
-                    get() = onDismissProvider()
-            }
+        operator fun invoke(
+            onConfirmProvider: () -> NullableCallback,
+            onDismissProvider: () -> NullableCallback,
+        ): ConfirmCallback = object : ConfirmCallback {
+            override val onConfirm: NullableCallback
+                get() = onConfirmProvider()
+            override val onDismiss: NullableCallback
+                get() = onDismissProvider()
         }
     }
 }
@@ -200,10 +166,11 @@ private class ConfirmDialogHandleImpl(
     coroutineScope: CoroutineScope,
     callback: ConfirmCallback,
     override var visuals: ConfirmDialogVisuals = ConfirmDialogVisualsImpl.Empty,
-    private val resultFlow: ReceiveChannel<ConfirmResult>
-) : ConfirmDialogHandle, DialogHandleBase(visible, coroutineScope) {
+    private val resultFlow: ReceiveChannel<ConfirmResult>,
+) : DialogHandleBase(visible, coroutineScope),
+    ConfirmDialogHandle {
     private class ResultCollector(
-        private val callback: ConfirmCallback
+        private val callback: ConfirmCallback,
     ) : FlowCollector<ConfirmResult> {
         fun handleResult(result: ConfirmResult) {
             Log.d(TAG, "handleResult: ${result.javaClass.simpleName}")
@@ -249,13 +216,11 @@ private class ConfirmDialogHandleImpl(
         }
     }
 
-    private suspend fun awaitResult(): ConfirmResult {
-        return suspendCancellableCoroutine {
-            awaitContinuation = it.apply {
-                if (isCallbackEmpty) {
-                    invokeOnCancellation {
-                        visible.value = false
-                    }
+    private suspend fun awaitResult(): ConfirmResult = suspendCancellableCoroutine {
+        awaitContinuation = it.apply {
+            if (isCallbackEmpty) {
+                invokeOnCancellation {
+                    visible.value = false
                 }
             }
         }
@@ -279,10 +244,11 @@ private class ConfirmDialogHandleImpl(
         markdown: Boolean,
         html: Boolean,
         confirm: String?,
-        dismiss: String?
+        dismiss: String?,
+        document: ModuleReadme?,
     ) {
         coroutineScope.launch {
-            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, html, confirm, dismiss))
+            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, html, confirm, dismiss, document))
             show()
         }
     }
@@ -293,10 +259,11 @@ private class ConfirmDialogHandleImpl(
         markdown: Boolean,
         html: Boolean,
         confirm: String?,
-        dismiss: String?
+        dismiss: String?,
+        document: ModuleReadme?,
     ): ConfirmResult {
         coroutineScope.launch {
-            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, html,confirm, dismiss))
+            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, html, confirm, dismiss, document))
             show()
         }
         return awaitResult()
@@ -304,16 +271,14 @@ private class ConfirmDialogHandleImpl(
 
     override val dialogType: String get() = "ConfirmDialog"
 
-    override fun toString(): String {
-        return "${super.toString()}(visuals: $visuals)"
-    }
+    override fun toString(): String = "${super.toString()}(visuals: $visuals)"
 
     companion object {
         fun Saver(
             visible: MutableState<Boolean>,
             coroutineScope: CoroutineScope,
             callback: ConfirmCallback,
-            resultChannel: ReceiveChannel<ConfirmResult>
+            resultChannel: ReceiveChannel<ConfirmResult>,
         ) = Saver<ConfirmDialogHandle, ConfirmDialogVisuals>(
             save = {
                 it.visuals
@@ -321,16 +286,9 @@ private class ConfirmDialogHandleImpl(
             restore = {
                 Log.d(TAG, "ConfirmDialog restore, visuals: $it")
                 ConfirmDialogHandleImpl(visible, coroutineScope, callback, it, resultChannel)
-            }
+            },
         )
     }
-}
-
-private class CustomDialogHandleImpl(
-    visible: MutableState<Boolean>,
-    coroutineScope: CoroutineScope
-) : DialogHandleBase(visible, coroutineScope) {
-    override val dialogType: String get() = "CustomDialog"
 }
 
 @Composable
@@ -350,7 +308,11 @@ fun rememberLoadingDialog(): LoadingDialogHandle {
 }
 
 @Composable
-private fun rememberConfirmDialog(visuals: ConfirmDialogVisuals, callback: ConfirmCallback): ConfirmDialogHandle {
+private fun rememberConfirmDialog(
+    visuals: ConfirmDialogVisuals,
+    callback: ConfirmCallback,
+    additionalContent: (@Composable () -> Unit)? = null,
+): ConfirmDialogHandle {
     val visible = rememberSaveable {
         mutableStateOf(false)
     }
@@ -363,14 +325,15 @@ private fun rememberConfirmDialog(visuals: ConfirmDialogVisuals, callback: Confi
         saver = ConfirmDialogHandleImpl.Saver(visible, coroutineScope, callback, resultChannel),
         init = {
             ConfirmDialogHandleImpl(visible, coroutineScope, callback, visuals, resultChannel)
-        }
+        },
     )
 
     if (visible.value) {
         ConfirmDialog(
             handle.visuals,
             confirm = { coroutineScope.launch { resultChannel.send(ConfirmResult.Confirmed) } },
-            dismiss = { coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) } }
+            dismiss = { coroutineScope.launch { resultChannel.send(ConfirmResult.Canceled) } },
+            additionalContent = additionalContent,
         )
     }
 
@@ -387,38 +350,28 @@ fun rememberConfirmCallback(onConfirm: NullableCallback, onDismiss: NullableCall
 }
 
 @Composable
-fun rememberConfirmDialog(onConfirm: NullableCallback = null, onDismiss: NullableCallback = null): ConfirmDialogHandle {
-    return rememberConfirmDialog(rememberConfirmCallback(onConfirm, onDismiss))
-}
+fun rememberConfirmDialog(onConfirm: NullableCallback = null, onDismiss: NullableCallback = null): ConfirmDialogHandle = rememberConfirmDialog(rememberConfirmCallback(onConfirm, onDismiss))
 
 @Composable
-fun rememberConfirmDialog(callback: ConfirmCallback): ConfirmDialogHandle {
-    return rememberConfirmDialog(ConfirmDialogVisualsImpl.Empty, callback)
-}
-
-@Composable
-fun rememberCustomDialog(composable: @Composable (dismiss: () -> Unit) -> Unit): DialogHandle {
-    val visible = rememberSaveable {
-        mutableStateOf(false)
-    }
-    val coroutineScope = rememberCoroutineScope()
-    if (visible.value) {
-        composable { visible.value = false }
-    }
-    return remember {
-        CustomDialogHandleImpl(visible, coroutineScope)
-    }
-}
+fun rememberConfirmDialog(
+    callback: ConfirmCallback,
+    additionalContent: (@Composable () -> Unit)? = null,
+): ConfirmDialogHandle = rememberConfirmDialog(ConfirmDialogVisualsImpl.Empty, callback, additionalContent)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LoadingDialog() {
     Dialog(
         onDismissRequest = {},
-        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false)
+        properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false),
     ) {
         Surface(
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/Dialog.kt
             modifier = Modifier.size(100.dp), shape = ContinuousCornerShape(8.dp)
+========
+            modifier = Modifier.size(100.dp),
+            shape = RoundedCornerShape(8.dp),
+>>>>>>>> resukisu/main:manager/mobile/src/main/java/org/bakasu/bakasu/ui/component/PhoneDialog.kt
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -430,7 +383,12 @@ private fun LoadingDialog() {
 }
 
 @Composable
-private fun ConfirmDialog(visuals: ConfirmDialogVisuals, confirm: () -> Unit, dismiss: () -> Unit) {
+private fun ConfirmDialog(
+    visuals: ConfirmDialogVisuals,
+    confirm: () -> Unit,
+    dismiss: () -> Unit,
+    additionalContent: (@Composable () -> Unit)? = null,
+) {
     AlertDialog(
         onDismissRequest = {
             dismiss()
@@ -441,19 +399,26 @@ private fun ConfirmDialog(visuals: ConfirmDialogVisuals, confirm: () -> Unit, di
         text = {
             LazyColumn(
                 modifier = Modifier
-                    .heightIn(max = 325.dp)
+                    .heightIn(max = 325.dp),
             ) {
                 item {
-                    if (visuals.isMarkdown) {
+                    val document = visuals.document
+                    if (document != null) {
+                        DocumentContent(
+                            document = document,
+                        )
+                    } else if (visuals.isMarkdown) {
                         MarkdownContent(content = visuals.content)
                     } else if (visuals.isHtml) {
-                        GithubMarkdown(
-                            content = visuals.content,
-                            backgroundColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                        DocumentContent(
+                            document = ModuleReadme(visuals.content, "https://appassets.androidplatform.net/", DocumentFormat.HTML),
                         )
                     } else {
                         Text(text = visuals.content)
                     }
+                }
+                if (additionalContent != null) {
+                    item { additionalContent() }
                 }
             }
         },
@@ -471,33 +436,6 @@ private fun ConfirmDialog(visuals: ConfirmDialogVisuals, confirm: () -> Unit, di
 }
 
 @Composable
-private fun MarkdownContent(content: String) {
-    val contentColor = LocalContentColor.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(12.dp)
-    ) {
-        AndroidView(
-            factory = { context ->
-                TextView(context).apply {
-                    movementMethod = LinkMovementMethod.getInstance()
-                    setSpannableFactory(NoCopySpannableFactory.getInstance())
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        breakStrategy = LineBreaker.BREAK_STRATEGY_SIMPLE
-                    }
-                    hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                    )
-                }
-            },
-            update = {
-                Markwon.create(it.context).setMarkdown(it, content)
-                it.setTextColor(contentColor.toArgb())
-            }
-        )
-    }
+fun MarkdownContent(content: String) {
+    DocumentContent(ModuleReadme(content, "https://appassets.androidplatform.net/"))
 }

@@ -1,6 +1,12 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/domain/model/AppProfile.kt
 package com.tesla.resukisuultra.domain.model
 
 import com.tesla.resukisuultra.Natives
+========
+package org.bakasu.bakasu.domain.model
+
+import org.bakasu.bakasu.Natives
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/domain/model/AppProfile.kt
 
 data class AppProfile(
     val name: String,
@@ -19,3 +25,11 @@ data class AppProfile(
     val rules: String = "",
     val flags: Long = Natives.FLAG_KSU_NO_NEW_PRIVS,
 ) : java.io.Serializable
+
+fun isSELinuxDomainValid(value: String): Boolean = value.matches(Regex("^[a-z_]+:[a-z0-9_]+:[a-z0-9_]+(:[a-z0-9_]+)?$"))
+
+fun parseProfileId(input: String): Int? {
+    if (input.isEmpty()) return 0
+    if (!input.all(Char::isDigit)) return null
+    return input.toIntOrNull()
+}

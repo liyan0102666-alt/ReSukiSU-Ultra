@@ -1,8 +1,16 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/domain/model/ProfileTemplate.kt
 package com.tesla.resukisuultra.domain.model
 
 import com.tesla.resukisuultra.Natives
 import com.tesla.resukisuultra.Natives.Profile.Namespace
 import com.tesla.resukisuultra.Natives.Profile.RootProfileFlag
+========
+package org.bakasu.bakasu.domain.model
+
+import org.bakasu.bakasu.Natives
+import org.bakasu.bakasu.Natives.Profile.Namespace
+import org.bakasu.bakasu.Natives.Profile.RootProfileFlag
+>>>>>>>> resukisu/main:manager/common/src/main/java/org/bakasu/bakasu/domain/model/ProfileTemplate.kt
 
 data class ProfileTemplate(
     val id: String = "",
@@ -18,6 +26,11 @@ data class ProfileTemplate(
     val context: String = Natives.KERNEL_SU_DOMAIN,
     val rules: List<String> = emptyList(),
     val flags: List<Int> = listOf(RootProfileFlag.NO_NEW_PRIVS.ordinal),
+    val hasUid: Boolean = true,
+    val hasGid: Boolean = true,
+    val hasNamespace: Boolean = true,
+    val hasContext: Boolean = true,
+    val hasFlags: Boolean = true,
 )
 
 sealed interface ProfileTemplateFailure {
@@ -29,3 +42,5 @@ sealed interface ProfileTemplateFailure {
 }
 
 class ProfileTemplateException(val reason: ProfileTemplateFailure) : Exception()
+
+fun isValidTemplateId(id: String) = Regex("""^([A-Za-z][A-Za-z\d_]*\.)*[A-Za-z][A-Za-z\d_]*$""").matches(id)

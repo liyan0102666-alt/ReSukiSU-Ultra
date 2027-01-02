@@ -1,4 +1,8 @@
+<<<<<<<< HEAD:manager/app/src/main/java/com/tesla/resukisuultra/ui/component/settings/SettingsTextFieldWidget.kt
 package com.tesla.resukisuultra.ui.component.settings
+========
+package org.bakasu.bakasu.ui.component.settings
+>>>>>>>> resukisu/main:manager/mobile/src/main/java/org/bakasu/bakasu/ui/component/settings/SettingsTextFieldWidget.kt
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
@@ -27,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
@@ -34,6 +39,7 @@ import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +63,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -188,14 +195,29 @@ fun SettingsTextFieldWidget(
             }
         },
         descriptionColumnContent = {
+            val fieldModifier = Modifier.fillMaxWidth().focusRequester(focusRequester).focusProperties {
+                canFocus = allowFocus && !isClickableMode
+            }
+            if (keyboardOptions.keyboardType == KeyboardType.Password) {
+                BasicSecureTextField(
+                    state = state,
+                    modifier = fieldModifier,
+                    enabled = enabled,
+                    readOnly = readOnly,
+                    textStyle = textStyle,
+                    cursorBrush = cursorBrush,
+                    keyboardOptions = keyboardOptions,
+                    onKeyboardAction = onKeyboardAction,
+                    interactionSource = interactionSource,
+                    inputTransformation = inputTransformation,
+                    textObfuscationMode = TextObfuscationMode.Hidden,
+                )
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                return@SettingsBaseWidget
+            }
             BasicTextField(
                 state = state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester)
-                    .focusProperties {
-                        canFocus = allowFocus && !isClickableMode
-                    },
+                modifier = fieldModifier,
                 enabled = enabled,
                 readOnly = readOnly,
                 textStyle = textStyle,
@@ -229,7 +251,7 @@ fun SettingsTextFieldWidget(
                                 }
                             } else {
                                 Modifier
-                            }
+                            },
                         ) {
                             placeholderAnimationScope.AnimatedVisibility(
                                 visible = showPlaceholder,
@@ -257,7 +279,7 @@ fun SettingsTextFieldWidget(
                                 Text(
                                     text = error,
                                     color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall,
                                 )
                             }
 
@@ -268,18 +290,18 @@ fun SettingsTextFieldWidget(
                             visible = focused,
                             enter = expandHorizontally(
                                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                expandFrom = Alignment.Start // Unroll downwards like a blind
+                                expandFrom = Alignment.Start, // Unroll downwards like a blind
                             ) + expandVertically(
                                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                expandFrom = Alignment.Top // Unroll downwards like a blind
+                                expandFrom = Alignment.Top, // Unroll downwards like a blind
                             ),
                             exit = shrinkHorizontally(
                                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                shrinkTowards = Alignment.Start // Roll up upwards
+                                shrinkTowards = Alignment.Start, // Roll up upwards
                             ) + shrinkVertically(
                                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                shrinkTowards = Alignment.Top // Unroll downwards like a blind
-                            )
+                                shrinkTowards = Alignment.Top, // Unroll downwards like a blind
+                            ),
                         ) {
                             Spacer(modifier = Modifier.height(2.dp))
 
@@ -289,35 +311,35 @@ fun SettingsTextFieldWidget(
                                     error.isNotBlank() -> MaterialTheme.colorScheme.error
                                     !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
                                     else -> MaterialTheme.colorScheme.primary
-                                }
+                                },
                             )
                         }
                     }
-                }
+                },
             )
 
             AnimatedVisibility(
                 visible = error.isNotBlank() && (focused || state.text.isNotBlank()),
                 enter = expandHorizontally(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    expandFrom = Alignment.Start // Unroll downwards like a blind
+                    expandFrom = Alignment.Start, // Unroll downwards like a blind
                 ) + expandVertically(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    expandFrom = Alignment.Top // Unroll downwards like a blind
+                    expandFrom = Alignment.Top, // Unroll downwards like a blind
                 ),
                 exit = shrinkHorizontally(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    shrinkTowards = Alignment.Start // Roll up upwards
+                    shrinkTowards = Alignment.Start, // Roll up upwards
                 ) + shrinkVertically(
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    shrinkTowards = Alignment.Top // Unroll downwards like a blind
-                )
+                    shrinkTowards = Alignment.Top, // Unroll downwards like a blind
+                ),
             ) {
                 Text(
                     modifier = Modifier.padding(top = 2.dp),
                     text = error,
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
@@ -325,6 +347,8 @@ fun SettingsTextFieldWidget(
             {
                 trailingContent()
             }
-        } else null
+        } else {
+            null
+        },
     )
 }
