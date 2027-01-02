@@ -1,6 +1,6 @@
 pub mod magica;
 
-use std::process::Command;
+use std::{process::Command, time::Instant};
 
 use anyhow::{Context, Result};
 use log::{info, warn};
@@ -8,11 +8,12 @@ use rustix::cstr;
 
 use crate::{
     android::{
-        dynamic_manager, init_event,
-        module::{handle_updated_modules, metamodule, prune_modules},
+        dynamic_manager, init_event, ksucalls,
+        module::{ScriptWait, handle_updated_modules, metamodule, prune_modules},
         restorecon, utils,
     },
     assets, defs,
+    feature_id::FeatureId,
 };
 
 fn dump_process_info(label: &str) {
@@ -67,6 +68,7 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool) -> Res
 
         // 4. Load kernelsu.ko from memory with manual relocation
         info!("Loading kernelsu.ko for KMI {kmi}...");
+        // bundled flag is meaningless in jailbreak mode since we can't flash boot to update it.
         let params = if allow_shell {
             cstr!("allow_shell=1")
         } else {
@@ -81,13 +83,19 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool) -> Res
     // will be blocked by SELinux because its fsec->sid is still u:r:su:s0 instead of u:r:ksu:s0.
     utils::reset_std()?;
 
+    // Late-load inherits the caller's mount namespace, so switch to init's.
+    utils::switch_mnt_ns(1).context("Failed to switch to init mount namespace")?;
+
     utils::umask(0);
 
     if let Err(e) = crate::android::module::module_config::clear_all_temp_configs() {
         warn!("clear temp configs failed: {e}");
     }
 
-    utils::install(None).context("Failed to install ksud")?;
+    utils::install(None, None).context("Failed to install ksud")?;
+
+    crate::android::module::init_module_dirs();
+    crate::android::hot_install::clean_trash();
 
     // 5. Handle module updates
     if let Err(e) = handle_updated_modules() {
@@ -112,12 +120,14 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool) -> Res
     }
 
     // 7. Initialize features
+    crate::android::feature::init_forced_features();
     if let Err(e) = crate::android::feature::init_features() {
         warn!("init features failed: {e}");
     }
 
-    // 8. Execute late-load stage scripts (blocking)
-    init_event::run_stage("late-load", true);
+    // 8. Execute late-load stage scripts with a shared boot deadline
+    let wait = ScriptWait::Until(Instant::now() + defs::BOOT_STAGE_TIMEOUT);
+    init_event::run_stage("late-load", wait);
 
     // 9. Load system.prop
     if let Err(e) = crate::android::module::load_system_prop() {
@@ -134,22 +144,63 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool) -> Res
     }
 
     // 12. Execute post-mount stage scripts (blocking)
-    init_event::run_stage("post-mount", true);
+    init_event::run_stage("post-mount", wait);
 
     // 13. Execute service stage scripts (non-blocking)
-    init_event::run_stage("service", false);
+    init_event::run_stage("service", ScriptWait::NoWait);
 
-    // 14. Execute boot-completed stage scripts (non-blocking)
-    init_event::run_stage("boot-completed", false);
+    // 14. Mark this boot as successfully initialized
+    if let Err(e) = init_event::write_last_success_boot_id() {
+        warn!("failed to write last successful boot id: {e:#}");
+    }
 
-    // 15. Restart Manager so it gets a fresh ksu fd from the newly loaded kernel module
+    // 15. Execute boot-completed stage scripts (non-blocking)
+    init_event::run_stage("boot-completed", ScriptWait::NoWait);
+
+    // 16. Restart Manager so it gets a fresh ksu fd from the newly loaded kernel module
     info!("Restarting KernelSU Manager {package_name}...");
-    let _ = Command::new("am")
-        .args(["force-stop", package_name])
-        .status();
-    let _ = Command::new("am")
-        .args(["start", "-n", &format!("{package_name}/.ui.MainActivity")])
-        .status();
+    // Resolve the enabled launcher rather than assuming the app ID is the class namespace.
+    let package = package_name.as_str();
+    for args in [
+        &["force-stop", "--user", "current", package][..],
+        &[
+            "start",
+            "--user",
+            "current",
+            "-a",
+            "android.intent.action.MAIN",
+            "-c",
+            "android.intent.category.LAUNCHER",
+            "-p",
+            package,
+        ],
+    ] {
+        match Command::new("/system/bin/am").args(args).output() {
+            Ok(out) if !out.status.success() || !out.stderr.is_empty() => warn!(
+                "am {} for {package} ({}): {} {}",
+                args[0],
+                out.status,
+                String::from_utf8_lossy(&out.stdout).trim(),
+                String::from_utf8_lossy(&out.stderr).trim(),
+            ),
+            Err(e) => warn!("failed to run am {} for {package}: {e}", args[0]),
+            _ => {}
+        }
+    }
+
+    // 17. The adb_root feature was applied after adbd had already started. The
+    // kernel hook only runs when adbd is executed again, so restart adbd here.
+    if ksucalls::get_feature(FeatureId::AdbRoot as u32).is_ok_and(|state| state.value != 0) {
+        info!("ADB Root feature is enabled, restarting adbd...");
+        match Command::new("setprop")
+            .args(["ctl.restart", "adbd"])
+            .status()
+        {
+            Ok(status) if status.success() => info!("adbd restarted"),
+            Ok(status) => warn!("failed to restart adbd: setprop exited with {status}"),
+            Err(e) => warn!("failed to restart adbd: {e}"),
+        }
+    }
 
     Ok(())
 }
